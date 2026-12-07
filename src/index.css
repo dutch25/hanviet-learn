@@ -1,0 +1,133 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
+  --font-hanzi: "Noto Serif SC", "Noto Sans SC", "Songti SC", "SimSun", serif;
+  --font-hanzi-sans: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --color-paper: #FBF9F5;
+  --color-paper-warm: #F4EFE6;
+  --color-ink: #1C1B18;
+  --color-ink-muted: #5C574F;
+  --color-vermilion: #C9372C;
+  --color-vermilion-dark: #A62920;
+  --color-jade: #1D7A67;
+  --color-gold: #C4871D;
+  --color-indigo-tone: #2B5EB8;
+}
+
+:root {
+  color-scheme: light;
+  --color-paper: #FBF9F5;
+  --color-paper-warm: #F4EFE6;
+  --color-surface-card: #FFFFFF;
+  --color-surface-elevated: #FCFBF8;
+  --color-border-subtle: #EAE3D5;
+  --color-ink: #1C1B18;
+  --color-ink-muted: #5C574F;
+  --tone-1: #C9372C;
+  --tone-2: #C4871D;
+  --tone-3: #1D7A67;
+  --tone-4: #2B5EB8;
+  --tone-5: #6B655D;
+}
+
+.dark {
+  color-scheme: dark;
+  --color-paper: #141210;
+  --color-paper-warm: #1F1C18;
+  --color-surface-card: #1C1A17;
+  --color-surface-elevated: #25221E;
+  --color-border-subtle: #342F29;
+  --color-ink: #F3EFE8;
+  --color-ink-muted: #B8B0A4;
+  --tone-1: #F87171;
+  --tone-2: #FBBF24;
+  --tone-3: #34D399;
+  --tone-4: #60A5FA;
+  --tone-5: #B8B0A4;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+  }
+}
+
+.font-hanzi {
+  font-family: var(--font-hanzi);
+}
+
+.font-hanzi-sans {
+  font-family: var(--font-hanzi-sans);
+}
+
+/* Traditional Chinese Mi Zi Ge (米字格) practice grid */
+.mizige-grid {
+  background-color: #FFFDF9;
+  background-image:
+    linear-gradient(to right, rgba(201, 55, 44, 0.22) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(201, 55, 44, 0.22) 1px, transparent 1px),
+    linear-gradient(45deg, transparent 49.4%, rgba(201, 55, 44, 0.14) 49.7%, rgba(201, 55, 44, 0.14) 50.3%, transparent 50.6%),
+    linear-gradient(-45deg, transparent 49.4%, rgba(201, 55, 44, 0.14) 49.7%, rgba(201, 55, 44, 0.14) 50.3%, transparent 50.6%);
+  background-size: 50% 50%, 50% 50%, 100% 100%, 100% 100%;
+  background-position: center center;
+}
+
+.dark .mizige-grid {
+  background-color: #1A1714;
+  background-image:
+    linear-gradient(to right, rgba(248, 113, 113, 0.25) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(248, 113, 113, 0.25) 1px, transparent 1px),
+    linear-gradient(45deg, transparent 49.4%, rgba(248, 113, 113, 0.14) 49.7%, rgba(248, 113, 113, 0.14) 50.3%, transparent 50.6%),
+    linear-gradient(-45deg, transparent 49.4%, rgba(248, 113, 113, 0.14) 49.7%, rgba(248, 113, 113, 0.14) 50.3%, transparent 50.6%);
+}
+
+/* 3D Flashcard Flip */
+.perspective-1000 {
+  perspective: 1200px;
+}
+
+.transform-style-3d {
+  transform-style: preserve-3d;
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.rotate-y-180 {
+  transform: rotateY(180deg);
+}
+
+/* Subtle rice paper scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(92, 87, 79, 0.22);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(92, 87, 79, 0.4);
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: rgba(184, 176, 164, 0.25);
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: rgba(184, 176, 164, 0.45);
+}

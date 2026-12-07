@@ -1,0 +1,1031 @@
+import type { Lesson } from '../types/learning';
+
+export const LESSONS_DATA: Lesson[] = [
+  {
+    id: 'lesson-1',
+    number: 1,
+    title: 'Chào hỏi & Tự giới thiệu',
+    chineseTitle: '打招呼与自我介绍',
+    pinyinTitle: 'Dǎ zhāohu yǔ zìwǒ jièshào',
+    level: 'HSK 1',
+    estimatedMinutes: 15,
+    summary: 'Nắm vững lời chào cơ bản, giới thiệu tên, quốc tịch và hai mẫu câu xương sống nhất tiếng Trung: câu chữ 是 và câu hỏi 什么.',
+    objectives: [
+      'Chào hỏi, cảm ơn và đáp lại lịch sự đúng biến điệu thanh 3',
+      'Giới thiệu tên, quốc tịch của bản thân và hỏi tên người khác',
+      'Phân biệt cách dùng 是 (là) với cấu trúc dùng 很 + Tính từ',
+    ],
+    culturalTip: {
+      title: 'Văn hóa xưng hô "你" và "您"',
+      content:
+        'Với bạn bè hoặc người ngang tuổi hãy dùng 你 (nǐ). Với người lớn tuổi, thầy cô, cấp trên hoặc khách hàng, thêm bộ 心 (trái tim) bên dưới thành 您 (nín — "đặt người ta trên trái tim mình") để thể hiện sự kính trọng!',
+    },
+    vocabIds: [
+      'v-nihao',
+      'v-wo',
+      'v-jiao',
+      'v-shenme',
+      'v-mingzi',
+      'v-shi',
+      'v-yuenan',
+      'v-zhongguo',
+      'v-xiexie',
+      'v-bukeqi',
+      'v-hen',
+      'v-gaoxing',
+    ],
+    dialogue: [
+      {
+        speaker: 'Linh',
+        role: 'Học viên Việt Nam',
+        hanzi: '你好！请问你叫什么名字？',
+        pinyin: 'Nǐ hǎo! Qǐngwèn nǐ jiào shénme míngzi?',
+        meaning: 'Xin chào! Xin hỏi bạn tên là gì?',
+        note: '你好 đọc biến điệu thành ní hǎo',
+      },
+      {
+        speaker: 'Tiểu Minh',
+        role: 'Bạn người Trung Quốc',
+        hanzi: '你好！我叫小明，我是中国人。你呢？',
+        pinyin: 'Nǐ hǎo! Wǒ jiào Xiǎomíng, wǒ shì Zhōngguó rén. Nǐ ne?',
+        meaning: 'Chào bạn! Mình tên Tiểu Minh, mình là người Trung Quốc. Còn bạn thì sao?',
+        note: '你呢？(Nǐ ne?) = Còn bạn thì sao? — cực kỳ tự nhiên!',
+      },
+      {
+        speaker: 'Linh',
+        role: 'Học viên Việt Nam',
+        hanzi: '我叫阿玲，我是越南人。很高兴认识你！',
+        pinyin: 'Wǒ jiào Ālíng, wǒ shì Yuènán rén. Hěn gāoxìng rènshi nǐ!',
+        meaning: 'Mình tên A Linh, mình là người Việt Nam. Rất vui được làm quen với bạn!',
+      },
+      {
+        speaker: 'Tiểu Minh',
+        role: 'Bạn người Trung Quốc',
+        hanzi: '认识你我也很高兴！谢谢你的礼物。',
+        pinyin: 'Rènshi nǐ wǒ yě hěn gāoxìng! Xièxie nǐ de lǐwù.',
+        meaning: 'Quen bạn mình cũng rất vui! Cảm ơn món quà của bạn.',
+      },
+      {
+        speaker: 'Linh',
+        role: 'Học viên Việt Nam',
+        hanzi: '不客气！',
+        pinyin: 'Bú kèqi!',
+        meaning: 'Không có gì đâu!',
+      },
+    ],
+    grammar: [
+      {
+        id: 'g-1-shi',
+        title: 'Câu khẳng định & phủ định với 是 (shì — là)',
+        pattern: [
+          { label: 'Chủ ngữ', chinese: '我 / 他', color: 'indigo' },
+          { label: '(不) 是', chinese: '(bú) shì', color: 'vermilion' },
+          { label: 'Danh từ', chinese: '越南人 / 老师', color: 'jade' },
+        ],
+        explanation:
+          'Dùng 是 để nối hai danh từ (chỉ nghề nghiệp, quốc tịch, danh tính). Phủ định thêm 不 phía trước thành 不是 (đọc biến điệu là bú shì).',
+        vietnameseComparison:
+          'Giống hệt chữ "là" trong tiếng Việt! NHƯNG lưu ý: tuyệt đối KHÔNG dùng 是 trước tính từ (sai: 我是很高兴 ✗ → đúng: 我很高兴 ✓).',
+        examples: [
+          { hanzi: '我是越南人。', pinyin: 'Wǒ shì Yuènán rén.', meaning: 'Tôi là người Việt Nam.' },
+          { hanzi: '他不是中国人。', pinyin: 'Tā bú shì Zhōngguó rén.', meaning: 'Anh ấy không phải người Trung Quốc.' },
+        ],
+      },
+      {
+        id: 'g-1-shenme',
+        title: 'Vị trí của từ để hỏi 什么 (shénme — gì)',
+        pattern: [
+          { label: 'Chủ ngữ', chinese: '你', color: 'indigo' },
+          { label: 'Động từ', chinese: '叫', color: 'vermilion' },
+          { label: '什么 + (Danh từ)', chinese: '什么名字？', color: 'gold' },
+        ],
+        explanation:
+          'Câu hỏi trong tiếng Trung giữ nguyên trật tự y hệt câu trần thuật — chỉ cần thay phần cần hỏi bằng 什么!',
+        vietnameseComparison:
+          'Tin vui cho người Việt: Trật tự này GIỐNG HỆT tiếng Việt ("Bạn gọi tên gì?" → 你叫什么名字?), không phải đảo ngữ như tiếng Anh!',
+        examples: [
+          { hanzi: '你叫什么名字？', pinyin: 'Nǐ jiào shénme míngzi?', meaning: 'Bạn tên là gì?' },
+          { hanzi: '这是什么？', pinyin: 'Zhè shì shénme?', meaning: 'Đây là cái gì?' },
+        ],
+      },
+    ],
+    sentenceExercises: [
+      {
+        id: 'se-1-1',
+        vietnamesePrompt: 'Tôi là người Việt Nam.',
+        tokens: ['我', '是', '越南', '人'],
+        pinyinFull: 'Wǒ shì Yuènán rén.',
+        hint: 'Chủ ngữ + 是 + Quốc gia + 人',
+      },
+      {
+        id: 'se-1-2',
+        vietnamesePrompt: 'Bạn tên là gì?',
+        tokens: ['你', '叫', '什么', '名字', '？'],
+        pinyinFull: 'Nǐ jiào shénme míngzi?',
+        hint: 'Giữ đúng thứ tự như tiếng Việt: Bạn + gọi + gì + tên',
+      },
+    ],
+    quiz: [
+      {
+        id: 'q-1-1',
+        prompt: 'Khi nói "你好" (nǐ hǎo) trong giao tiếp thực tế, âm tiết đầu tiên biến điệu đọc thành gì?',
+        audioText: '你好',
+        options: ['ní hǎo (thanh 2 + thanh 3)', 'nǐ hào (thanh 3 + thanh 4)', 'nī hǎo (thanh 1 + thanh 3)', 'nì hǎo (thanh 4 + thanh 3)'],
+        correctIndex: 0,
+        explanation: 'Theo quy tắc biến điệu thanh 3: hai thanh 3 liền nhau → âm đầu đọc thành thanh 2 (ní hǎo).',
+      },
+      {
+        id: 'q-1-2',
+        prompt: 'Câu nào sau đây ĐÚNG ngữ pháp tiếng Trung để nói "Tôi rất vui"?',
+        options: ['我是高兴', '我很高兴', '我叫高兴', '我是很高兴'],
+        correctIndex: 1,
+        explanation: 'Trước tính từ (高兴) không dùng 是 mà dùng phó từ mức độ như 很 (hěn).',
+      },
+      {
+        id: 'q-1-3',
+        prompt: 'Đáp lại lời cảm ơn "谢谢！" một cách tự nhiên nhất là gì?',
+        audioText: '谢谢',
+        options: ['你好', '不客气', '什么名字', '再见'],
+        correctIndex: 1,
+        explanation: '不客气 (bú kèqi) nghĩa là "Không có gì / Đừng khách sáo".',
+      },
+    ],
+  },
+
+  {
+    id: 'lesson-2',
+    number: 2,
+    title: 'Số đếm, Ngày giờ & Tuổi tác',
+    chineseTitle: '数字、日期与时间',
+    pinyinTitle: 'Shùzì, rìqī yǔ shíjiān',
+    level: 'HSK 1',
+    estimatedMinutes: 18,
+    summary: 'Làm chủ hệ thống số đếm cực kỳ logic, cách nói thứ ngày tháng (từ lớn đến nhỏ) và hỏi giờ giấc hằng ngày.',
+    objectives: [
+      'Đếm số từ 1 đến 99 cực nhanh theo quy luật cộng/nhân',
+      'Nói đúng Thứ trong tuần (không nhầm Thứ 2 = 星期一!)',
+      'Hỏi và trả lời giờ giấc, ngày tháng và tuổi tác',
+    ],
+    culturalTip: {
+      title: 'Cạm bẫy "Thứ trong tuần" với người Việt!',
+      content:
+        'Tiếng Việt bắt đầu tuần từ "Thứ Hai", nhưng tiếng Trung bắt đầu từ SỐ 1: 星期一 (Thứ Hai), 星期二 (Thứ Ba), ..., 星期六 (Thứ Bảy), và Chủ nhật là 星期天 hoặc 星期日. Luôn trừ đi 1 so với cách gọi Việt Nam nhé!',
+    },
+    vocabIds: [
+      'v-yi-san',
+      'v-shi-num',
+      'v-jintian',
+      'v-mingtian',
+      'v-xingqi',
+      'v-xianzai',
+      'v-dian',
+      'v-fen',
+      'v-ji',
+      'v-sui',
+    ],
+    dialogue: [
+      {
+        speaker: 'An',
+        role: 'Sinh viên',
+        hanzi: '你好，现在几点了？',
+        pinyin: 'Nǐ hǎo, xiànzài jǐ diǎn le?',
+        meaning: 'Chào bạn, bây giờ mấy giờ rồi?',
+      },
+      {
+        speaker: 'Hòa',
+        role: 'Bạn cùng lớp',
+        hanzi: '现在十点十五分。今天星期几？',
+        pinyin: 'Xiànzài shí diǎn shíwǔ fēn. Jīntiān xīngqī jǐ?',
+        meaning: 'Bây giờ là 10 giờ 15 phút. Hôm nay là thứ mấy thế?',
+      },
+      {
+        speaker: 'An',
+        role: 'Sinh viên',
+        hanzi: '今天星期五，明天星期六，我们可以休息了！',
+        pinyin: 'Jīntiān xīngqīwǔ, míngtiān xīngqīliù, wǒmen kěyǐ xiūxi le!',
+        meaning: 'Hôm nay thứ Sáu, mai thứ Bảy rồi, tụi mình có thể nghỉ ngơi!',
+        note: '星期五 = Thứ Sáu (5 + 1 = 6)',
+      },
+      {
+        speaker: 'Hòa',
+        role: 'Bạn cùng lớp',
+        hanzi: '太好了！明天见！',
+        pinyin: 'Tài hǎo le! Míngtiān jiàn!',
+        meaning: 'Tuyệt quá! Hẹn gặp ngày mai nhé!',
+      },
+    ],
+    grammar: [
+      {
+        id: 'g-2-time-order',
+        title: 'Nguyên tắc "Lớn trước, Nhỏ sau" cho Thời gian & Địa điểm',
+        pattern: [
+          { label: 'Năm (年)', chinese: '2026年', color: 'vermilion' },
+          { label: 'Tháng (月)', chinese: '十二月', color: 'gold' },
+          { label: 'Ngày (号/日)', chinese: '七号', color: 'jade' },
+          { label: 'Buổi + Giờ', chinese: '下午两点', color: 'indigo' },
+        ],
+        explanation:
+          'Người Trung Quốc luôn xếp đơn vị thời gian (và địa chỉ) từ TO NHẤT đến NHỎ NHẤT.',
+        vietnameseComparison:
+          'NGƯỢC HOÀN TOÀN với tiếng Việt! Tiếng Việt nói "2 giờ chiều ngày 7 tháng 12 năm 2026" (nhỏ → lớn), còn tiếng Trung xếp từ Năm → Tháng → Ngày → Buổi → Giờ!',
+        examples: [
+          { hanzi: '明天早上八点十分', pinyin: 'míngtiān zǎoshang bā diǎn shí fēn', meaning: '8 giờ 10 phút sáng ngày mai' },
+          { hanzi: '今天五月一号星期三', pinyin: 'jīntiān wǔ yuè yī hào xīngqīsān', meaning: 'Hôm nay là thứ Tư ngày 1 tháng 5' },
+        ],
+      },
+      {
+        id: 'g-2-age',
+        title: 'Nói tuổi tác không cần dùng 是',
+        pattern: [
+          { label: 'Chủ ngữ', chinese: '我', color: 'indigo' },
+          { label: '(Thời gian)', chinese: '今年', color: 'gold' },
+          { label: 'Số tuổi + 岁', chinese: '二十二岁', color: 'jade' },
+        ],
+        explanation: 'Khi nói tuổi, trực tiếp đặt [Số + 岁] sau chủ ngữ mà không cần thêm động từ 是.',
+        vietnameseComparison: 'Giống tiếng Việt "Năm nay tôi 22 tuổi" (không cần "là").',
+        examples: [
+          { hanzi: '我今年二十岁。', pinyin: 'Wǒ jīnnián èrshí suì.', meaning: 'Năm nay tôi 20 tuổi.' },
+        ],
+      },
+    ],
+    sentenceExercises: [
+      {
+        id: 'se-2-1',
+        vietnamesePrompt: 'Bây giờ là 10 giờ 15 phút.',
+        tokens: ['现在', '十点', '十五', '分'],
+        pinyinFull: 'Xiànzài shí diǎn shíwǔ fēn.',
+        hint: '现在 + Giờ (点) + Phút (分)',
+      },
+      {
+        id: 'se-2-2',
+        vietnamesePrompt: 'Hôm nay là thứ mấy?',
+        tokens: ['今天', '星期', '几', '？'],
+        pinyinFull: 'Jīntiān xīngqī jǐ?',
+        hint: 'Hôm nay + 星期 + 几',
+      },
+    ],
+    quiz: [
+      {
+        id: 'q-2-1',
+        prompt: '"星期四" (xīngqīsì) trong tiếng Việt là thứ mấy?',
+        audioText: '星期四',
+        options: ['Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Ba'],
+        correctIndex: 1,
+        explanation: 'Tiếng Trung đếm từ 星期一 (Thứ Hai) → 星期四 = Thứ Năm!',
+      },
+      {
+        id: 'q-2-2',
+        prompt: 'Cách xếp thời gian nào ĐÚNG chuẩn tiếng Trung cho "8 giờ sáng ngày mai"?',
+        options: ['八点早上明天', '早上八点明天', '明天早上八点', '明天八点早上'],
+        correctIndex: 2,
+        explanation: 'Nguyên tắc Lớn trước - Nhỏ sau: Ngày mai (明天) → Sáng (早上) → 8 giờ (八点).',
+      },
+    ],
+  },
+
+  {
+    id: 'lesson-3',
+    number: 3,
+    title: 'Gia đình & Nghề nghiệp',
+    chineseTitle: '家庭与职业',
+    pinyinTitle: 'Jiātíng yǔ zhíyè',
+    level: 'HSK 1',
+    estimatedMinutes: 18,
+    summary: 'Giới thiệu các thành viên trong gia đình, nghề nghiệp, cách dùng trợ từ sở hữu 的 và cặp khẳng định/phủ định 有 — 没有.',
+    objectives: [
+      'Gọi tên thành viên gia đình và nghề nghiệp phổ biến',
+      'Thành thạo cấu trúc định ngữ với 的 (ngược với tiếng Việt)',
+      'Dùng đúng 有 / 没有 và các lượng từ cơ bản (个, 口)',
+    ],
+    culturalTip: {
+      title: 'Tại sao đếm người trong nhà dùng lượng từ 口 (miệng)?',
+      content:
+        'Khi đếm số thành viên trong gia đình, người Trung Quốc dùng lượng từ 口 (kǒu — cái miệng ăn cơm): 我家有四口人 (Nhà tôi có 4 nhân khẩu). Còn đếm người bình thường thì dùng 个 (gè).',
+    },
+    vocabIds: [
+      'v-jia',
+      'v-baba',
+      'v-mama',
+      'v-you',
+      'v-meiyou',
+      'v-laoshi',
+      'v-xuesheng',
+      'v-yisheng',
+      'v-gongzuo',
+      'v-de',
+    ],
+    dialogue: [
+      {
+        speaker: 'Mai',
+        role: 'Bạn học',
+        hanzi: '你家有几口人？',
+        pinyin: 'Nǐ jiā yǒu jǐ kǒu rén?',
+        meaning: 'Nhà bạn có mấy người?',
+      },
+      {
+        speaker: 'Minh',
+        role: 'Bạn học',
+        hanzi: '我家有四口人：爸爸、妈妈、哥哥和我。',
+        pinyin: 'Wǒ jiā yǒu sì kǒu rén: bàba, māma, gēge hé wǒ.',
+        meaning: 'Nhà mình có 4 người: bố, mẹ, anh trai và mình.',
+      },
+      {
+        speaker: 'Mai',
+        role: 'Bạn học',
+        hanzi: '你爸爸妈妈做什么工作？',
+        pinyin: 'Nǐ bàba māma zuò shénme gōngzuò?',
+        meaning: 'Bố mẹ bạn làm nghề gì?',
+        note: 'Với người thân mật có thể lược bỏ 的: 我爸爸 thay vì 我的爸爸',
+      },
+      {
+        speaker: 'Minh',
+        role: 'Bạn học',
+        hanzi: '我爸爸是医生，我妈妈是中文老师。',
+        pinyin: 'Wǒ bàba shì yīshēng, wǒ māma shì Zhōngwén lǎoshī.',
+        meaning: 'Bố mình là bác sĩ, mẹ mình là giáo viên tiếng Trung.',
+      },
+    ],
+    grammar: [
+      {
+        id: 'g-3-de',
+        title: 'Trợ từ định ngữ 的 (de — của / mà)',
+        pattern: [
+          { label: 'Phần bổ nghĩa', chinese: '我 / 很好', color: 'gold' },
+          { label: '的', chinese: 'de', color: 'vermilion' },
+          { label: 'Danh từ trung tâm', chinese: '老师 / 书', color: 'jade' },
+        ],
+        explanation:
+          'Mọi tính từ, chủ sở hữu hay cụm miêu tả danh từ ĐỀU ĐỨNG TRƯỚC 的 + Danh từ trung tâm.',
+        vietnameseComparison:
+          'ĐÂY LÀ ĐIỂM KHÁC BIỆT LỚN NHẤT với tiếng Việt! Tiếng Việt đặt danh từ trước ("cuốn sách của tôi", "giáo viên tiếng Trung"), tiếng Trung đảo ngược hoàn toàn: 我的书, 中文老师!',
+        examples: [
+          { hanzi: '这是我的老师。', pinyin: 'Zhè shì wǒ de lǎoshī.', meaning: 'Đây là giáo viên của tôi.' },
+          { hanzi: '妈妈做的菜', pinyin: 'māma zuò de cài', meaning: 'Món ăn (mà) mẹ nấu' },
+        ],
+      },
+      {
+        id: 'g-3-you',
+        title: 'Sở hữu với 有 (yǒu) và phủ định 没有 (méiyǒu)',
+        pattern: [
+          { label: 'Chủ ngữ', chinese: '我 / 我家', color: 'indigo' },
+          { label: '有 / 没有', chinese: 'yǒu / méiyǒu', color: 'vermilion' },
+          { label: 'Số + Lượng từ + Danh từ', chinese: '四口人 / 一个哥哥', color: 'jade' },
+        ],
+        explanation:
+          'Trong tiếng Trung, giữa Số từ và Danh từ BẮT BUỘC có Lượng từ (个, 口, 本, 杯...). Phủ định của 有 luôn là 没有.',
+        vietnameseComparison: 'Giống tiếng Việt dùng "một cái, hai người, ba cuốn", nhưng không bao giờ được nói "不有"!',
+        examples: [
+          { hanzi: '我有一个哥哥，没有姐姐。', pinyin: 'Wǒ yǒu yí gè gēge, méiyǒu jiějie.', meaning: 'Tôi có một anh trai, không có chị gái.' },
+        ],
+      },
+    ],
+    sentenceExercises: [
+      {
+        id: 'se-3-1',
+        vietnamesePrompt: 'Bố tôi là bác sĩ.',
+        tokens: ['我', '爸爸', '是', '医生'],
+        pinyinFull: 'Wǒ bàba shì yīshēng.',
+        hint: '我 + 爸爸 + 是 + 医生',
+      },
+      {
+        id: 'se-3-2',
+        vietnamesePrompt: 'Đây là sách tiếng Trung của tôi.',
+        tokens: ['这', '是', '我的', '中文', '书'],
+        pinyinFull: 'Zhè shì wǒ de Zhōngwén shū.',
+        hint: 'Nhớ quy tắc ngược tiếng Việt: 我的 + 中文 + 书',
+      },
+    ],
+    quiz: [
+      {
+        id: 'q-3-1',
+        prompt: 'Phủ định của câu "我有姐姐" (Tôi có chị gái) là câu nào?',
+        options: ['我不有姐姐', '我没有姐姐', '我不是姐姐', '我没是姐姐'],
+        correctIndex: 1,
+        explanation: 'Phủ định của 有 luôn luôn là 没有 (méiyǒu).',
+      },
+      {
+        id: 'q-3-2',
+        prompt: 'Dịch cụm "Bạn của thầy giáo tôi" sang tiếng Trung đúng trật tự:',
+        options: ['朋友的我老师', '我老师的朋友', '老师朋友的我', '我的朋友老师'],
+        correctIndex: 1,
+        explanation: 'Danh từ trung tâm ("bạn" — 朋友) phải đặt ở CUỐI CÙNG: 我老师的朋友.',
+      },
+    ],
+  },
+
+  {
+    id: 'lesson-4',
+    number: 4,
+    title: 'Ẩm thực & Gọi món tại nhà hàng',
+    chineseTitle: '美食与点菜',
+    pinyinTitle: 'Měishí yǔ diǎncài',
+    level: 'HSK 1',
+    estimatedMinutes: 20,
+    summary: 'Tự tin bước vào nhà hàng Trung Quốc gọi đồ ăn thức uống, bày tỏ mong muốn với 想 / 要, khen món ngon và thanh toán.',
+    objectives: [
+      'Phân biệt sắc thái giữa 想 (muốn nhẹ nhàng) và 要 (muốn / gọi món dứt khoát)',
+      'Sử dụng thành thạo cấu trúc khen ngợi 太...了! và công thức 好 + Động từ',
+      'Thực hành hội thoại gọi món và thanh toán (买单) thực tế',
+    ],
+    culturalTip: {
+      title: 'Cách gọi món lịch sự ở Trung Quốc',
+      content:
+        'Khi gọi món, dùng "我要..." (Tôi lấy...) hoặc "请给我来一份..." (Làm ơn cho tôi một phần...) nghe rất tự nhiên. Sau bữa ăn, nói "服务员，买单！" (hoặc quét mã QR WeChat/Alipay ngay trên bàn).',
+    },
+    vocabIds: [
+      'v-chi',
+      'v-he',
+      'v-mifan',
+      'v-miantiao',
+      'v-cha',
+      'v-kafei',
+      'v-xiang',
+      'v-haochi',
+      'v-fuwuyuan',
+      'v-maidan',
+    ],
+    dialogue: [
+      {
+        speaker: 'Phục vụ',
+        role: '服务员',
+        hanzi: '欢迎光临！请问你们想吃什么？',
+        pinyin: 'Huānyíng guānglín! Qǐngwèn nǐmen xiǎng chī shénme?',
+        meaning: 'Hoan nghênh quý khách! Xin hỏi các bạn muốn ăn gì ạ?',
+      },
+      {
+        speaker: 'Khách',
+        role: 'Thực khách',
+        hanzi: '我要一碗牛肉面条和一碗米饭。',
+        pinyin: 'Wǒ yào yì wǎn niúròu miàntiáo hé yì wǎn mǐfàn.',
+        meaning: 'Cho tôi một bát mì thịt bò và một bát cơm trắng.',
+      },
+      {
+        speaker: 'Phục vụ',
+        role: '服务员',
+        hanzi: '好的，请问喝点儿什么？茶还是咖啡？',
+        pinyin: 'Hǎo de, qǐngwèn hē diǎnr shénme? Chá háishi kāfēi?',
+        meaning: 'Vâng ạ, xin hỏi quý khách uống chút gì? Trà hay cà phê ạ?',
+        note: '还是 (háishi) = hay là (dùng trong câu hỏi lựa chọn)',
+      },
+      {
+        speaker: 'Khách',
+        role: 'Thực khách',
+        hanzi: '给我一杯冰咖啡，谢谢！这里的面条太好吃了！',
+        pinyin: 'Gěi wǒ yì bēi bīng kāfēi, xièxie! Zhèlǐ de miàntiáo tài hǎochī le!',
+        meaning: 'Cho tôi một ly cà phê đá, cảm ơn! Mì ở đây ngon quá đi mất!',
+      },
+    ],
+    grammar: [
+      {
+        id: 'g-4-tai-le',
+        title: 'Cấu trúc cảm thán 太 + Tính từ + 了！(Quá... rồi!)',
+        pattern: [
+          { label: 'Chủ ngữ', chinese: '这个菜', color: 'indigo' },
+          { label: '太', chinese: 'tài', color: 'vermilion' },
+          { label: 'Tính từ', chinese: '好吃 / 贵', color: 'jade' },
+          { label: '了！', chinese: 'le!', color: 'gold' },
+        ],
+        explanation: 'Dùng để nhấn mạnh mức độ cao hoặc cảm thán mạnh (khen hoặc chê).',
+        vietnameseComparison: 'Tương đương "...quá đi mất!" trong tiếng Việt (ngon quá = 太好吃了!).',
+        examples: [
+          { hanzi: '这个面条太好吃了！', pinyin: 'Zhège miàntiáo tài hǎochī le!', meaning: 'Mì này ngon quá đi mất!' },
+          { hanzi: '今天太热了！', pinyin: 'Jīntiān tài rè le!', meaning: 'Hôm nay nóng quá!' },
+        ],
+      },
+      {
+        id: 'g-4-hao-v',
+        title: 'Cấu trúc mở rộng từ vựng: 好 + Động từ',
+        pattern: [
+          { label: '好', chinese: 'hǎo (tốt)', color: 'vermilion' },
+          { label: 'Động từ giác quan', chinese: '吃 / 喝 / 看 / 听', color: 'jade' },
+        ],
+        explanation: 'Chỉ cần ghép 好 với 4 động từ cơ bản là bạn có ngay 4 tính từ cực hay dùng hằng ngày.',
+        vietnameseComparison: '好吃 (ngon - ăn), 好喝 (ngon - uống), 好看 (đẹp - nhìn), 好听 (hay - nghe).',
+        examples: [
+          { hanzi: '这杯咖啡很好喝。', pinyin: 'Zhè bēi kāfēi hěn hǎohē.', meaning: 'Ly cà phê này uống rất ngon.' },
+        ],
+      },
+    ],
+    sentenceExercises: [
+      {
+        id: 'se-4-1',
+        vietnamesePrompt: 'Tôi muốn ăn cơm trắng.',
+        tokens: ['我', '想', '吃', '米饭'],
+        pinyinFull: 'Wǒ xiǎng chī mǐfàn.',
+        hint: 'Chủ ngữ + 想 + 吃 + 米饭',
+      },
+      {
+        id: 'se-4-2',
+        vietnamesePrompt: 'Phục vụ ơi, chúng tôi muốn tính tiền.',
+        tokens: ['服务员，', '我们', '要', '买单'],
+        pinyinFull: 'Fúwùyuán, wǒmen yào mǎidān.',
+        hint: 'Gọi 服务员 trước rồi mới nói 我们要买单',
+      },
+    ],
+    quiz: [
+      {
+        id: 'q-4-1',
+        prompt: 'Để khen một ly trà sữa "uống rất ngon", bạn dùng từ nào chính xác nhất?',
+        options: ['很好吃', '很好喝', '很好看', '很好听'],
+        correctIndex: 1,
+        explanation: 'Đồ ăn dùng 好吃 (ngon miệng), còn đồ uống dùng 好喝 (hǎohē).',
+      },
+      {
+        id: 'q-4-2',
+        prompt: 'Nghe và chọn đúng nghĩa của cụm từ sau:',
+        audioText: '买单',
+        options: ['Gọi món', 'Thực đơn', 'Tính tiền', 'Đồ uống'],
+        correctIndex: 2,
+        explanation: '买单 (mǎidān) là tính tiền / thanh toán tại nhà hàng.',
+      },
+    ],
+  },
+
+  {
+    id: 'lesson-5',
+    number: 5,
+    title: 'Mua sắm, Màu sắc & Trả giá',
+    chineseTitle: '购物与价格',
+    pinyinTitle: 'Gòuwù yǔ jiàgé',
+    level: 'HSK 2',
+    estimatedMinutes: 20,
+    summary: 'Hỏi giá tiền, chọn màu sắc, xin thử đồ với động từ lặp lại (试试) và bí quyết trả giá tự nhiên bằng 有点儿 và 一点儿.',
+    objectives: [
+      'Hỏi và nghe hiểu giá tiền (多少, 块, 元)',
+      'Phân biệt cặp kinh điển hay nhầm: 有点儿 (hơi...) và 一点儿 (một chút)',
+      'Phân biệt chữ 买 (mǎi - mua) và 卖 (mài - bán)',
+    ],
+    culturalTip: {
+      title: 'Phân biệt nhanh 有点儿 và 一点儿',
+      content:
+        '有点儿 (yǒudiǎnr) đứng TRƯỚC tính từ (thường mang ý chê nhẹ: 有点儿贵 = hơi đắt). Còn 一点儿 (yìdiǎnr) đứng SAU tính từ để yêu cầu thay đổi (便宜一点儿 = rẻ hơn một chút). Chỉ cần nhớ vị trí TRƯỚC vs SAU là không bao giờ sai!',
+    },
+    vocabIds: [
+      'v-mai',
+      'v-duoshao',
+      'v-qian',
+      'v-kuai',
+      'v-gui',
+      'v-pianyi',
+      'v-yifu',
+      'v-shishi',
+      'v-yanse',
+    ],
+    dialogue: [
+      {
+        speaker: 'Khách',
+        role: 'Người mua',
+        hanzi: '你好，这件衣服多少钱？',
+        pinyin: 'Nǐ hǎo, zhè jiàn yīfu duōshao qián?',
+        meaning: 'Chào bạn, chiếc áo này bao nhiêu tiền?',
+      },
+      {
+        speaker: 'Chủ tiệm',
+        role: 'Người bán',
+        hanzi: '这件两百块。还有黑色和白色，你可以试试。',
+        pinyin: 'Zhè jiàn liǎngbǎi kuài. Hái yǒu hēisè hé báisè, nǐ kěyǐ shìshi.',
+        meaning: 'Chiếc này 200 tệ. Còn có màu đen và trắng nữa, bạn có thể thử xem.',
+        note: 'Số 2 đứng trước lượng từ hoặc trăm/nghìn thường dùng 两 (liǎng) thay vì 二',
+      },
+      {
+        speaker: 'Khách',
+        role: 'Người mua',
+        hanzi: '颜色很好看，不过有点儿贵。便宜一点儿可以吗？',
+        pinyin: 'Yánsè hěn hǎokàn, búguò yǒudiǎnr guì. Piányi yìdiǎnr kěyǐ ma?',
+        meaning: 'Màu rất đẹp nhưng hơi đắt chút. Rẻ hơn chút được không bạn?',
+      },
+      {
+        speaker: 'Chủ tiệm',
+        role: 'Người bán',
+        hanzi: '好吧，算你一百八十块！',
+        pinyin: 'Hǎo ba, suàn nǐ yìbǎi bāshí kuài!',
+        meaning: 'Được rồi, tính bạn 180 tệ nhé!',
+      },
+    ],
+    grammar: [
+      {
+        id: 'g-5-youdianr',
+        title: 'So sánh 有点儿 + Tính từ  vs  Tính từ + 一点儿',
+        pattern: [
+          { label: '有点儿', chinese: 'hơi...', color: 'vermilion' },
+          { label: 'Tính từ (chê nhẹ)', chinese: '贵 / 大 / 辣', color: 'jade' },
+        ],
+        explanation:
+          '有点儿 đặt TRƯỚC tính từ để bày tỏ sự không vừa ý nhẹ ("hơi đắt"). Còn 一点儿 đặt SAU tính từ để so sánh/đề nghị ("rẻ hơn một chút").',
+        vietnameseComparison: 'Rất giống tiếng Việt: "hơi đắt" (有点儿贵) vs "rẻ một chút" (便宜一点儿)!',
+        examples: [
+          { hanzi: '这件衣服有点儿大。', pinyin: 'Zhè jiàn yīfu yǒudiǎnr dà.', meaning: 'Chiếc áo này hơi rộng.' },
+          { hanzi: '有没有小一点儿的？', pinyin: 'Yǒu méiyǒu xiǎo yìdiǎnr de?', meaning: 'Có cái nào nhỏ hơn một chút không?' },
+        ],
+      },
+    ],
+    sentenceExercises: [
+      {
+        id: 'se-5-1',
+        vietnamesePrompt: 'Chiếc áo này bao nhiêu tiền?',
+        tokens: ['这件', '衣服', '多少', '钱', '？'],
+        pinyinFull: 'Zhè jiàn yīfu duōshao qián?',
+        hint: '这件 + 衣服 + 多少 + 钱',
+      },
+      {
+        id: 'se-5-2',
+        vietnamesePrompt: 'Tôi có thể thử một chút không?',
+        tokens: ['我', '可以', '试试', '吗', '？'],
+        pinyinFull: 'Wǒ kěyǐ shìshi ma?',
+        hint: '我 + 可以 + 试试 + 吗？',
+      },
+    ],
+    quiz: [
+      {
+        id: 'q-5-1',
+        prompt: 'Chữ Hán nào mang nghĩa "MUA" (mǎi)?',
+        options: ['卖', '买', '贵', '钱'],
+        correctIndex: 1,
+        explanation: '买 (mǎi) là mua; 卖 (mài — có thêm 十 ở trên) là bán.',
+      },
+      {
+        id: 'q-5-2',
+        prompt: 'Điền đúng vào chỗ trống: "这件衣服___贵，可以便宜___吗？"',
+        options: ['一点儿 / 有点儿', '有点儿 / 一点儿', '有点儿 / 有点儿', '一点儿 / 一点儿'],
+        correctIndex: 1,
+        explanation: 'Trước tính từ dùng 有点儿 (hơi đắt); sau tính từ dùng 一点儿 (rẻ hơn một chút).',
+      },
+    ],
+  },
+
+  {
+    id: 'lesson-6',
+    number: 6,
+    title: 'Hỏi đường, Phương hướng & Di chuyển',
+    chineseTitle: '问路与交通',
+    pinyinTitle: 'Wènlù yǔ jiāotōng',
+    level: 'HSK 2',
+    estimatedMinutes: 22,
+    summary: 'Chỉ đường, hỏi khoảng cách với 离, dùng phương tiện bằng 坐 và làm chủ trật tự câu "Ở đâu làm gì" cực kỳ quan trọng.',
+    objectives: [
+      'Đặt đúng vị trí cụm nơi chốn 在 + Địa điểm TRƯỚC động từ',
+      'Hỏi đường (怎么走), chỉ hướng (往前走, 左边/右边) và khoảng cách (A 离 B)',
+      'Nói phương tiện di chuyển đúng động từ (坐地铁, 坐公交车)',
+    ],
+    culturalTip: {
+      title: 'Khác biệt kinh điển: "Ăn cơm ở nhà" vs "Ở nhà ăn cơm"',
+      content:
+        'Người Việt nói "Tôi học ở thư viện" (hành động trước, nơi chốn sau). Người Trung Quốc LUÔN đặt nơi chốn trước hành động: 我在图书馆学习 ("Tôi ở thư viện học"). Hãy tập thói quen hình dung bối cảnh trước rồi mới nói hành động!',
+    },
+    vocabIds: [
+      'v-qingwen',
+      'v-zai',
+      'v-zenme',
+      'v-ditie',
+      'v-zuo',
+      'v-wang',
+      'v-zuobian',
+      'v-li',
+      'v-jin',
+    ],
+    dialogue: [
+      {
+        speaker: 'Du khách',
+        role: 'Hỏi đường',
+        hanzi: '请问，去最近的地铁站怎么走？',
+        pinyin: 'Qǐngwèn, qù zuì jìn de dìtiězhàn zěnme zǒu?',
+        meaning: 'Xin hỏi, đi đến ga tàu điện ngầm gần nhất đi thế nào ạ?',
+      },
+      {
+        speaker: 'Người dân',
+        role: 'Chỉ đường',
+        hanzi: '很近！你从这里一直往前走，大概五分钟。',
+        pinyin: 'Hěn jìn! Nǐ cóng zhèlǐ yìzhí wǎng qián zǒu, dàgài wǔ fēnzhōng.',
+        meaning: 'Gần lắm! Bạn cứ đi thẳng từ đây khoảng 5 phút.',
+      },
+      {
+        speaker: 'Du khách',
+        role: 'Hỏi đường',
+        hanzi: '地铁站在左边还是右边？',
+        pinyin: 'Dìtiězhàn zài zuǒbiān háishi yòubiān?',
+        meaning: 'Ga tàu điện ngầm nằm bên trái hay bên phải ạ?',
+      },
+      {
+        speaker: 'Người dân',
+        role: 'Chỉ đường',
+        hanzi: '在左边，银行的旁边。坐地铁去市中心很快！',
+        pinyin: 'Zài zuǒbiān, yínháng de pángbiān. Zuò dìtiě qù shìzhōngxīn hěn kuài!',
+        meaning: 'Ở bên trái, ngay cạnh ngân hàng. Đi tàu điện ngầm vào trung tâm nhanh lắm!',
+      },
+    ],
+    grammar: [
+      {
+        id: 'g-6-zai-place',
+        title: 'Trật tự chuẩn: Chủ ngữ + 在 + Nơi chốn + Động từ',
+        pattern: [
+          { label: 'Chủ ngữ', chinese: '我', color: 'indigo' },
+          { label: '在 + Nơi chốn', chinese: '在家 / 在公司', color: 'vermilion' },
+          { label: 'Động từ', chinese: '学习 / 工作', color: 'jade' },
+        ],
+        explanation: 'Khi nói ai đó LÀM GÌ Ở ĐÂU, cụm "在 + Địa điểm" phải đứng TRƯỚC động từ chính.',
+        vietnameseComparison: 'Tiếng Việt: "Tôi làm việc ở công ty" → Tiếng Trung: 我在公司工作 (Tôi ở công ty làm việc).',
+        examples: [
+          { hanzi: '我在家学习汉语。', pinyin: 'Wǒ zài jiā xuéxí Hànyǔ.', meaning: 'Tôi học tiếng Hán ở nhà.' },
+        ],
+      },
+      {
+        id: 'g-6-li',
+        title: 'Nói khoảng cách với giới từ 离 (lí — cách)',
+        pattern: [
+          { label: 'Địa điểm A', chinese: '我家', color: 'indigo' },
+          { label: '离', chinese: 'lí (cách)', color: 'vermilion' },
+          { label: 'Địa điểm B', chinese: '地铁站', color: 'gold' },
+          { label: 'Khoảng cách', chinese: '很近 / 不远', color: 'jade' },
+        ],
+        explanation: 'Dùng 离 để diễn tả khoảng cách địa lý giữa hai điểm A và B.',
+        vietnameseComparison: 'Giống hệt cấu trúc tiếng Việt: "Nhà tôi cách ga tàu điện ngầm rất gần"!',
+        examples: [
+          { hanzi: '我家离地铁站很近。', pinyin: 'Wǒ jiā lí dìtiězhàn hěn jìn.', meaning: 'Nhà tôi cách ga tàu điện ngầm rất gần.' },
+        ],
+      },
+    ],
+    sentenceExercises: [
+      {
+        id: 'se-6-1',
+        vietnamesePrompt: 'Nhà tôi cách ga tàu điện ngầm rất gần.',
+        tokens: ['我家', '离', '地铁站', '很近'],
+        pinyinFull: 'Wǒ jiā lí dìtiězhàn hěn jìn.',
+        hint: 'Địa điểm A + 离 + Địa điểm B + 很近',
+      },
+      {
+        id: 'se-6-2',
+        vietnamesePrompt: 'Tôi đi tàu điện ngầm đi làm.',
+        tokens: ['我', '坐', '地铁', '去', '上班'],
+        pinyinFull: 'Wǒ zuò dìtiě qù shàngbān.',
+        hint: 'Phương tiện (坐地铁) đặt TRƯỚC mục đích (去上班)',
+      },
+    ],
+    quiz: [
+      {
+        id: 'q-6-1',
+        prompt: 'Câu nào dịch ĐÚNG chuẩn tiếng Trung câu "Tôi ăn cơm ở nhà"?',
+        options: ['我吃饭在家', '我在家吃饭', '在家我吃饭是', '我吃在家饭'],
+        correctIndex: 1,
+        explanation: 'Nơi chốn (在家) phải đặt TRƯỚC hành động (吃饭): 我在家吃饭.',
+      },
+      {
+        id: 'q-6-2',
+        prompt: 'Dựa vào mẹo bộ thủ, chữ nào có nghĩa là "Bên trái"?',
+        options: ['右 (có bộ 口)', '左 (có bộ 工)', '前', '后'],
+        correctIndex: 1,
+        explanation: '左 (zuǒ) là bên trái, 右 (yòu — tay phải cầm đũa đưa vào miệng 口) là bên phải.',
+      },
+    ],
+  },
+
+  {
+    id: 'lesson-7',
+    number: 7,
+    title: 'Sở thích, Thời tiết & Kế hoạch cuối tuần',
+    chineseTitle: '爱好、天气与计划',
+    pinyinTitle: 'Àihào, tiānqì yǔ jìhuà',
+    level: 'HSK 2',
+    estimatedMinutes: 20,
+    summary: 'Trò chuyện về sở thích, thời tiết, rủ bạn bè đi chơi cùng nhau (一起) và nối câu nhân quả mượt mà với 因为...所以...',
+    objectives: [
+      'Nói về sở thích, thời tiết và dự định tương lai (打算)',
+      'Đặt đúng vị trí phó từ 一起 (cùng nhau) trước động từ',
+      'Sử dụng thành thạo cặp liên từ 因为...所以... (Bởi vì... cho nên...)',
+    ],
+    culturalTip: {
+      title: 'Dùng cặp liên từ đầy đủ trong tiếng Trung',
+      content:
+        'Trong tiếng Anh không được dùng cả "Because" và "So" trong cùng một câu. Nhưng trong tiếng Trung, dùng trọn bộ "因为..., 所以..." (Vì... nên...) và "虽然..., 但是..." (Tuy... nhưng...) lại là chuẩn mực tự nhiên và rõ ràng nhất!',
+    },
+    vocabIds: [
+      'v-xihuan',
+      'v-tianqi',
+      'v-xiayu',
+      'v-yundong',
+      'v-lvyou',
+      'v-dasuan',
+      'v-yiqi',
+      'v-yinwei',
+    ],
+    dialogue: [
+      {
+        speaker: 'Khánh',
+        role: 'Đồng nghiệp',
+        hanzi: '这个周末你有什么打算？',
+        pinyin: 'Zhège zhōumò nǐ yǒu shénme dǎsuàn?',
+        meaning: 'Cuối tuần này bạn có dự định gì không?',
+      },
+      {
+        speaker: 'Lan',
+        role: 'Đồng nghiệp',
+        hanzi: '如果天气好，我打算去公园运动。你喜欢运动吗？',
+        pinyin: 'Rúguǒ tiānqì hǎo, wǒ dǎsuàn qù gōngyuán yùndòng. Nǐ xǐhuan yùndòng ma?',
+        meaning: 'Nếu thời tiết đẹp, mình định ra công viên tập thể thao. Bạn có thích thể thao không?',
+      },
+      {
+        speaker: 'Khánh',
+        role: 'Đồng nghiệp',
+        hanzi: '很喜欢！不过天气预报说明天可能会下雨。',
+        pinyin: 'Hěn xǐhuan! Búguò tiānqì yùbào shuō míngtiān kěnéng huì xiàyǔ.',
+        meaning: 'Thích lắm! Nhưng dự báo thời tiết nói ngày mai có thể sẽ mưa đấy.',
+      },
+      {
+        speaker: 'Lan',
+        role: 'Đồng nghiệp',
+        hanzi: '因为下雨，所以我们一起去喝咖啡吧！',
+        pinyin: 'Yīnwèi xiàyǔ, suǒyǐ wǒmen yìqǐ qù hē kāfēi ba!',
+        meaning: 'Vì trời mưa nên tụi mình cùng đi uống cà phê nhé!',
+      },
+    ],
+    grammar: [
+      {
+        id: 'g-7-yinwei-suoyi',
+        title: 'Câu nhân quả: 因为 (Vì) ... 所以 (Nên) ...',
+        pattern: [
+          { label: '因为', chinese: 'yīnwèi', color: 'vermilion' },
+          { label: 'Nguyên nhân', chinese: '下雨了', color: 'gold' },
+          { label: '所以', chinese: 'suǒyǐ', color: 'vermilion' },
+          { label: 'Kết quả', chinese: '我没出门', color: 'jade' },
+        ],
+        explanation: 'Diễn tả quan hệ nguyên nhân — kết quả rõ ràng. Có thể bỏ bớt 1 vế trong khẩu ngữ, nhưng dùng cả cặp rất chuẩn mực.',
+        vietnameseComparison: 'Giống hệt cặp "Bởi vì... cho nên..." trong tiếng Việt!',
+        examples: [
+          { hanzi: '因为喜欢中国文化，所以我学汉语。', pinyin: 'Yīnwèi xǐhuan Zhōngguó wénhuà, suǒyǐ wǒ xué Hànyǔ.', meaning: 'Vì thích văn hóa Trung Quốc nên tôi học tiếng Hán.' },
+        ],
+      },
+      {
+        id: 'g-7-yiqi',
+        title: 'Vị trí của 一起 (yìqǐ — cùng nhau)',
+        pattern: [
+          { label: 'Chủ ngữ số nhiều', chinese: '我们', color: 'indigo' },
+          { label: '一起', chinese: 'yìqǐ', color: 'vermilion' },
+          { label: 'Động từ', chinese: '去旅游 / 吃饭', color: 'jade' },
+        ],
+        explanation: '一起 là phó từ nên LUÔN đứng ngay trước động từ.',
+        vietnameseComparison: 'Tiếng Việt có thể nói "đi ăn cùng nhau", nhưng tiếng Trung chỉ nói 我们一起吃饭 (KHÔNG đặt 一起 ở cuối câu!).',
+        examples: [
+          { hanzi: '我们一起去旅游吧！', pinyin: 'Wǒmen yìqǐ qù lǚyóu ba!', meaning: 'Chúng ta cùng đi du lịch nhé!' },
+        ],
+      },
+    ],
+    sentenceExercises: [
+      {
+        id: 'se-7-1',
+        vietnamesePrompt: 'Chúng ta cùng nhau đi uống cà phê nhé!',
+        tokens: ['我们', '一起', '去', '喝咖啡', '吧！'],
+        pinyinFull: 'Wǒmen yìqǐ qù hē kāfēi ba!',
+        hint: 'Đặt 一起 trước động từ 去',
+      },
+      {
+        id: 'se-7-2',
+        vietnamesePrompt: 'Bởi vì trời mưa nên tôi không đi.',
+        tokens: ['因为', '下雨，', '所以', '我', '没去'],
+        pinyinFull: 'Yīnwèi xiàyǔ, suǒyǐ wǒ méi qù.',
+        hint: '因为 + Nguyên nhân, 所以 + Kết quả',
+      },
+    ],
+    quiz: [
+      {
+        id: 'q-7-1',
+        prompt: 'Câu nào đặt vị trí từ "一起" (cùng nhau) CHÍNH XÁC?',
+        options: ['我们去吃火锅一起', '我们一起去吃火锅', '一起去我们吃火锅', '我们去一起吃火锅'],
+        correctIndex: 1,
+        explanation: '一起 đứng ngay trước cụm động từ (去吃火锅): 我们一起去吃火锅.',
+      },
+      {
+        id: 'q-7-2',
+        prompt: 'Cặp liên từ nào biểu thị quan hệ "Bởi vì... cho nên..."?',
+        options: ['虽然...但是...', '因为...所以...', '如果...就...', '不但...而且...'],
+        correctIndex: 1,
+        explanation: '因为...所以... = Bởi vì... cho nên... (虽然...但是... = Tuy... nhưng...).',
+      },
+    ],
+  },
+
+  {
+    id: 'lesson-8',
+    number: 8,
+    title: 'Quan điểm, Tiến bộ & Ngữ pháp HSK 3 cốt lõi',
+    chineseTitle: '观点、进步与进阶表达',
+    pinyinTitle: 'Guāndiǎn, jìnbù yǔ jìnjiē biǎodá',
+    level: 'HSK 3',
+    estimatedMinutes: 25,
+    summary: 'Nâng tầm khả năng diễn đạt như người bản xứ với 虽然...但是..., 越来越..., và mở khóa "trùm cuối" ngữ pháp tiếng Trung: Câu chữ 把!',
+    objectives: [
+      'Trình bày quan điểm tự nhiên với 我觉得 và 虽然...但是...',
+      'Diễn đạt sự thay đổi theo thời gian bằng 越来越 + Tính từ',
+      'Hiểu sâu bản chất và đặt câu chuẩn với câu chữ 把 (bǎ)',
+    ],
+    culturalTip: {
+      title: 'Bí quyết hiểu câu chữ 把 trong 30 giây',
+      content:
+        'Người mới học hay sợ câu chữ 把, nhưng thực ra nó rất trực quan: khi bạn muốn nhấn mạnh "ĐEM cái gì đó LÀM CHO NÓ THAY ĐỔI / XONG XUÔI / DI CHUYỂN ĐI ĐÂU", hãy lôi vật đó lên trước động từ cùng chữ 把! Ví dụ: 把作业做完 (đem bài tập làm cho xong).',
+    },
+    vocabIds: [
+      'v-juede',
+      'v-suiran',
+      'v-yuelaiyue',
+      'v-ba',
+      'v-xiguan',
+      'v-bangzhu',
+      'v-jianchi',
+      'v-jinbu',
+    ],
+    dialogue: [
+      {
+        speaker: 'Thầy Vương',
+        role: 'Giáo viên',
+        hanzi: '你最近的汉语进步很大，说得越来越流利了！',
+        pinyin: 'Nǐ zuìjìn de Hànyǔ jìnbù hěn dà, shuō de yuèláiyuè liúlì le!',
+        meaning: 'Gần đây tiếng Hán của em tiến bộ nhiều lắm, nói càng ngày càng trôi chảy rồi!',
+      },
+      {
+        speaker: 'Nam',
+        role: 'Học viên',
+        hanzi: '谢谢老师！虽然汉字有点儿难，但是我觉得越来越有意思。',
+        pinyin: 'Xièxie lǎoshī! Suīrán Hànzì yǒudiǎnr nán, dànshì wǒ juéde yuèláiyuè yǒuyìsi.',
+        meaning: 'Em cảm ơn thầy! Tuy chữ Hán hơi khó nhưng em thấy càng ngày càng thú vị ạ.',
+      },
+      {
+        speaker: 'Thầy Vương',
+        role: 'Giáo viên',
+        hanzi: '你每天都把生词复习一遍，这个习惯非常好。',
+        pinyin: 'Nǐ měitiān dōu bǎ shēngcí fùxí yí biàn, zhège xíguàn fēicháng hǎo.',
+        meaning: 'Mỗi ngày em đều ôn lại từ mới một lượt, thói quen này rất tuyệt vời.',
+        note: 'Câu chữ 把: 把生词复习一遍 (đem từ mới ôn lại 1 lượt)',
+      },
+      {
+        speaker: 'Nam',
+        role: 'Học viên',
+        hanzi: '谢谢老师的帮助，我会继续坚持的！',
+        pinyin: 'Xièxie lǎoshī de bāngzhù, wǒ huì jìxù jiānchí de!',
+        meaning: 'Cảm ơn sự giúp đỡ của thầy, em sẽ tiếp tục kiên trì ạ!',
+      },
+    ],
+    grammar: [
+      {
+        id: 'g-8-ba',
+        title: 'Câu chữ 把 (bǎ) — Nhấn mạnh tác động & kết quả',
+        pattern: [
+          { label: 'Chủ ngữ', chinese: '我', color: 'indigo' },
+          { label: '把 + Tân ngữ xác định', chinese: '把作业', color: 'vermilion' },
+          { label: 'Động từ', chinese: '做', color: 'jade' },
+          { label: 'Bổ ngữ kết quả / nơi chốn', chinese: '完了', color: 'gold' },
+        ],
+        explanation:
+          'Bắt buộc có thành phần bổ sung phía sau động từ (như 完 xong, 好 tốt, 在 trên/ở, 了 rồi...) — không bao giờ dùng động từ trơn 1 âm tiết ở cuối câu chữ 把!',
+        vietnameseComparison: 'Hãy dịch thầm trong đầu là "Đem [vật X] [làm xong / đặt vào đâu]" là hiểu ngay!',
+        examples: [
+          { hanzi: '我已经把作业做完了。', pinyin: 'Wǒ yǐjīng bǎ zuòyè zuòwán le.', meaning: 'Tôi đã làm xong bài tập rồi.' },
+          { hanzi: '请把书放在桌子上。', pinyin: 'Qǐng bǎ shū fàng zài zhuōzi shàng.', meaning: 'Làm ơn đặt cuốn sách lên bàn.' },
+        ],
+      },
+      {
+        id: 'g-8-yuelaiyue',
+        title: '越来越 + Tính từ / Động từ tâm lý (Càng ngày càng...)',
+        pattern: [
+          { label: 'Chủ ngữ', chinese: '我的中文', color: 'indigo' },
+          { label: '越来越', chinese: 'yuèláiyuè', color: 'vermilion' },
+          { label: 'Tính từ (KHÔNG có 很!)', chinese: '好 / 流利', color: 'jade' },
+        ],
+        explanation: 'Bản thân 越来越 đã mang nghĩa mức độ tăng tiến nên tuyệt đối KHÔNG thêm 很 hay 非常 vào giữa.',
+        vietnameseComparison: 'Giống "càng ngày càng..." trong tiếng Việt.',
+        examples: [
+          { hanzi: '汉语越来越受欢迎。', pinyin: 'Hànyǔ yuèláiyuè shòu huānyíng.', meaning: 'Tiếng Hán càng ngày càng được ưa chuộng.' },
+        ],
+      },
+    ],
+    sentenceExercises: [
+      {
+        id: 'se-8-1',
+        vietnamesePrompt: 'Tiếng Trung của tôi càng ngày càng tốt.',
+        tokens: ['我的', '中文', '越来越', '好'],
+        pinyinFull: 'Wǒ de Zhōngwén yuèláiyuè hǎo.',
+        hint: 'KHÔNG thêm 很 sau 越来越!',
+      },
+      {
+        id: 'se-8-2',
+        vietnamesePrompt: 'Tôi đã làm xong bài tập rồi (dùng 把).',
+        tokens: ['我', '把', '作业', '做完了'],
+        pinyinFull: 'Wǒ bǎ zuòyè zuòwán le.',
+        hint: 'Chủ ngữ + 把 + Tân ngữ + Động từ + Kết quả',
+      },
+    ],
+    quiz: [
+      {
+        id: 'q-8-1',
+        prompt: 'Câu nào sử dụng "越来越" ĐÚNG ngữ pháp?',
+        options: ['天气越来越很热', '天气越来越热了', '天气很越来越热', '天气热越来越'],
+        correctIndex: 1,
+        explanation: 'Không dùng phó từ mức độ 很 cùng với 越来越.',
+      },
+      {
+        id: 'q-8-2',
+        prompt: 'Câu chữ 把 nào sau đây ĐÚNG ngữ pháp?',
+        options: ['我把作业做', '我把作业做完了', '我做把作业完了', '把作业我做'],
+        correctIndex: 1,
+        explanation: 'Sau động từ trong câu chữ 把 phải có thành phần kết quả/trạng thái (完了), không dùng động từ trần "做".',
+      },
+    ],
+  },
+];

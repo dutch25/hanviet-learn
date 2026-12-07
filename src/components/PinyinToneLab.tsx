@@ -1,0 +1,453 @@
+import React, { useState } from 'react';
+import { Info, Sparkles, Volume2 } from 'lucide-react';
+import {
+  PINYIN_FINALS,
+  PINYIN_INITIALS,
+  SANDHI_RULES,
+  TONE_MINIMAL_PAIRS,
+  TONES_DATA,
+} from '../data/pinyinData';
+import type { PinyinSound, ToneInfo } from '../types/learning';
+import { speakChinese, TONE_COLORS } from '../utils/speech';
+import { SpeakButton } from './ToneText';
+
+interface PinyinToneLabProps {
+  speechRate: number;
+}
+
+export const PinyinToneLab: React.FC<PinyinToneLabProps> = ({ speechRate }) => {
+  const [selectedTone, setSelectedTone] = useState<ToneInfo>(TONES_DATA[0]);
+  const [activeSubTab, setActiveSubTab] = useState<'tones' | 'initials' | 'finals' | 'sandhi'>('tones');
+  const [activeSound, setActiveSound] = useState<PinyinSound>(PINYIN_INITIALS[0]);
+
+  const handleSelectTone = (tone: ToneInfo) => {
+    setSelectedTone(tone);
+    speakChinese(tone.exampleChar, speechRate);
+  };
+
+  const handleSelectSound = (sound: PinyinSound) => {
+    setActiveSound(sound);
+    speakChinese(sound.sampleChar, speechRate);
+  };
+
+  const groupSounds = (list: PinyinSound[]) => {
+    const map = new Map<string, PinyinSound[]>();
+    list.forEach((item) => {
+      const existing = map.get(item.group) ?? [];
+      existing.push(item);
+      map.set(item.group, existing);
+    });
+    return Array.from(map.entries());
+  };
+
+  const selectedToneStyle = TONE_COLORS[selectedTone.tone];
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <span className="text-xs font-bold uppercase tracking-wider text-[#C9372C] dark:text-[#F87171]">
+            Bước 1 · Nền tảng phát âm
+          </span>
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-[#1C1B18] dark:text-[#F3EFE8] mt-1">
+            Phòng Luyện Pinyin & 4 Thanh điệu Trực quan
+          </h2>
+          <p className="text-sm text-[#5C574F] dark:text-[#B8B0A4] mt-1">
+            Nghe giọng chuẩn, xem đồ thị cao độ 5 bậc và đối chiếu trực tiếp cách phát âm với tiếng Việt.
+          </p>
+        </div>
+
+        {/* Sub-navigation */}
+        <div className="inline-flex flex-wrap p-1 rounded-xl bg-[#EFE9DD] dark:bg-[#26221D] border border-[#E2D9C8] dark:border-[#342F29] self-start">
+          {[
+            { id: 'tones', label: '4+1 Thanh điệu' },
+            { id: 'initials', label: '23 Thanh mẫu' },
+            { id: 'finals', label: 'Vận mẫu' },
+            { id: 'sandhi', label: 'Biến điệu' },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => {
+                setActiveSubTab(tab.id as typeof activeSubTab);
+                if (tab.id === 'initials') setActiveSound(PINYIN_INITIALS[0]);
+                if (tab.id === 'finals') setActiveSound(PINYIN_FINALS[0]);
+              }}
+              className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                activeSubTab === tab.id
+                  ? 'bg-white dark:bg-[#1C1A17] text-[#C9372C] dark:text-[#F87171] shadow-xs'
+                  : 'text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8]'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* TAB 1: 4 TONES INTERACTIVE VISUALIZER */}
+      {activeSubTab === 'tones' && (
+        <div className="space-y-6">
+          <div className="grid lg:grid-cols-12 gap-5">
+            {/* Tone Selector Buttons */}
+            <div className="lg:col-span-5 space-y-2.5">
+              {TONES_DATA.map((tone) => {
+                const isSelected = selectedTone.tone === tone.tone;
+                const toneStyle = TONE_COLORS[tone.tone];
+                return (
+                  <button
+                    key={tone.tone}
+                    type="button"
+                    onClick={() => handleSelectTone(tone)}
+                    className={`w-full text-left p-4 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-3 ${
+                      isSelected
+                        ? 'bg-white dark:bg-[#1C1A17] border-[#C9372C] dark:border-[#F87171] shadow-md ring-2 ring-[#C9372C]/15 dark:ring-[#F87171]/20'
+                        : 'bg-white/80 dark:bg-[#1C1A17]/80 border-[#EAE3D5] dark:border-[#342F29] hover:border-[#D3C7B4] dark:hover:border-[#4A443C] hover:bg-white dark:hover:bg-[#1C1A17]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3.5">
+                      <div
+                        className={`w-12 h-12 rounded-xl border flex flex-col items-center justify-center font-bold ${toneStyle.bg} ${toneStyle.border} ${toneStyle.text}`}
+                      >
+                        <span className="text-lg leading-none">{tone.mark}</span>
+                        <span className="text-[10px] mt-0.5">{tone.tone === 5 ? 'Nhẹ' : `T${tone.tone}`}</span>
+                      </div>
+                      <div>
+                        <div className="font-bold text-sm text-[#1C1B18] dark:text-[#F3EFE8]">{tone.name}</div>
+                        <div className="text-xs text-[#6B655D] dark:text-[#B8B0A4] mt-0.5">{tone.pitchScale}</div>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className={`font-hanzi text-2xl font-bold ${toneStyle.text}`}>{tone.exampleChar}</div>
+                      <div className="text-xs font-mono text-[#6B655D] dark:text-[#B8B0A4]">{tone.examplePinyin}</div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Interactive SVG Pitch Graph & Explanation */}
+            <div className="lg:col-span-7 bg-white dark:bg-[#1C1A17] rounded-3xl border border-[#EAE3D5] dark:border-[#342F29] p-6 shadow-xs flex flex-col justify-between">
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                  <div>
+                    <span className={`text-xs font-bold uppercase tracking-wider ${selectedToneStyle.text}`}>
+                      {selectedTone.chineseName}
+                    </span>
+                    <h3 className="text-xl font-extrabold text-[#1C1B18] dark:text-[#F3EFE8] mt-0.5">
+                      {selectedTone.name}
+                    </h3>
+                  </div>
+                  <SpeakButton
+                    text={selectedTone.exampleChar}
+                    rate={speechRate}
+                    label={`Nghe mẫu "${selectedTone.examplePinyin}"`}
+                    size="lg"
+                    variant="solid"
+                  />
+                </div>
+
+                {/* 5-level Chao Pitch Chart SVG */}
+                <div className="rounded-2xl bg-[#FBF9F5] dark:bg-[#25221E] border border-[#EAE3D5] dark:border-[#342F29] p-4 mb-5">
+                  <div className="flex items-center justify-between text-[11px] font-medium text-[#7A7368] dark:text-[#B8B0A4] mb-2">
+                    <span>Đồ thị cao độ giọng nói (Thang 5 bậc Triệu Nguyên Nhiệm)</span>
+                    <span className="font-mono font-semibold" style={{ color: selectedToneStyle.cssVar }}>
+                      {selectedTone.pitchScale}
+                    </span>
+                  </div>
+                  <svg viewBox="0 0 220 130" className="w-full h-40 overflow-visible">
+                    {[
+                      { level: 5, y: 24, label: '5 (Cao nhất)' },
+                      { level: 4, y: 45, label: '4' },
+                      { level: 3, y: 66, label: '3 (Trung)' },
+                      { level: 2, y: 87, label: '2' },
+                      { level: 1, y: 108, label: '1 (Thấp nhất)' },
+                    ].map((row) => (
+                      <g key={row.level}>
+                        <line
+                          x1="15"
+                          y1={row.y}
+                          x2="190"
+                          y2={row.y}
+                          stroke="var(--color-border-subtle)"
+                          strokeDasharray={row.level === 3 ? '0' : '4 4'}
+                          strokeWidth="1"
+                        />
+                        <text
+                          x="195"
+                          y={row.y + 3}
+                          fontSize="8"
+                          fill="var(--color-ink-muted)"
+                          fontFamily="monospace"
+                        >
+                          {row.label}
+                        </text>
+                      </g>
+                    ))}
+
+                    {/* Ghost curves of other tones */}
+                    {TONES_DATA.filter((t) => t.tone !== selectedTone.tone && t.tone !== 5).map((ghost) => (
+                      <path
+                        key={ghost.tone}
+                        d={ghost.svgPath}
+                        fill="none"
+                        className="stroke-[#D9D0C1] dark:stroke-[#4A443C]"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        opacity="0.55"
+                      />
+                    ))}
+
+                    {/* Active tone curve */}
+                    <path
+                      d={selectedTone.svgPath}
+                      fill={selectedTone.tone === 5 ? selectedToneStyle.cssVar : 'none'}
+                      stroke={selectedToneStyle.cssVar}
+                      strokeWidth="5.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </div>
+
+                {/* Detailed Explanations */}
+                <div className="space-y-3">
+                  <div className="rounded-xl bg-[#FEF9EC] dark:bg-[#2E2513] border border-[#F5DFA6] dark:border-[#6B501B] p-3.5">
+                    <div className="text-xs font-bold text-[#9A630E] dark:text-[#FBBF24] mb-1">
+                      🇻🇳 Liên hệ trực tiếp với tiếng Việt
+                    </div>
+                    <p className="text-sm text-[#3A3731] dark:text-[#FDE68A] leading-relaxed">
+                      {selectedTone.vietnameseAnalogy}
+                    </p>
+                  </div>
+                  <p className="text-sm text-[#4A463F] dark:text-[#D5CEC3] leading-relaxed">
+                    {selectedTone.description}
+                  </p>
+                  <div className="rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] p-3.5 text-xs sm:text-sm text-[#3A3731] dark:text-[#E5DFD5] flex items-start gap-2">
+                    <Sparkles className="w-4 h-4 text-[#C9372C] dark:text-[#F87171] shrink-0 mt-0.5" />
+                    <span>
+                      <strong>Mẹo luyện nhanh:</strong> {selectedTone.tip}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-5 pt-4 border-t border-[#EAE3D5] dark:border-[#342F29] flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <span className={`font-hanzi text-3xl font-bold ${selectedToneStyle.text}`}>
+                    {selectedTone.exampleChar}
+                  </span>
+                  <div>
+                    <div className="text-sm font-bold text-[#1C1B18] dark:text-[#F3EFE8]">
+                      {selectedTone.examplePinyin} — {selectedTone.exampleMeaning}
+                    </div>
+                    <div className="text-xs text-[#7A7368] dark:text-[#B8B0A4]">
+                      Âm Hán-Việt: {selectedTone.exampleHanViet}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Minimal Pairs Comparison Matrix */}
+          <div className="bg-white dark:bg-[#1C1A17] rounded-3xl border border-[#EAE3D5] dark:border-[#342F29] p-6">
+            <div className="mb-4">
+              <h3 className="text-lg font-bold text-[#1C1B18] dark:text-[#F3EFE8]">
+                Luyện tai: Sai 1 thanh điệu = Khác hoàn toàn nghĩa!
+              </h3>
+              <p className="text-xs sm:text-sm text-[#6B655D] dark:text-[#B8B0A4]">
+                Nhấn từng ô từ trái sang phải để nghe sự thay đổi cao độ rõ rệt của cùng một âm tiết.
+              </p>
+            </div>
+            <div className="space-y-3">
+              {TONE_MINIMAL_PAIRS.map((row) => (
+                <div key={row.syllable} className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  {row.items.map((cell) => {
+                    const toneStyle = TONE_COLORS[cell.tone];
+                    return (
+                      <button
+                        key={`${row.syllable}-${cell.tone}`}
+                        type="button"
+                        onClick={() => speakChinese(cell.char, speechRate)}
+                        className={`group p-3.5 rounded-xl border text-left transition-all hover:shadow-sm active:scale-[0.98] cursor-pointer ${toneStyle.bg} ${toneStyle.border}`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className={`font-hanzi text-2xl font-bold ${toneStyle.text}`}>{cell.char}</span>
+                          <Volume2 className={`w-4 h-4 opacity-60 group-hover:opacity-100 ${toneStyle.text}`} />
+                        </div>
+                        <div className={`text-sm font-mono font-bold mt-1 ${toneStyle.text}`}>{cell.pinyin}</div>
+                        <div className="text-xs text-[#3A3731] dark:text-[#E5DFD5] mt-0.5">{cell.meaning}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2 & 3: INITIALS & FINALS SOUNDBOARD */}
+      {(activeSubTab === 'initials' || activeSubTab === 'finals') && (
+        <div className="grid lg:grid-cols-12 gap-5 items-start">
+          {/* Interactive Sound Grid */}
+          <div className="lg:col-span-7 space-y-5">
+            {groupSounds(activeSubTab === 'initials' ? PINYIN_INITIALS : PINYIN_FINALS).map(([groupName, sounds]) => (
+              <div
+                key={groupName}
+                className="bg-white dark:bg-[#1C1A17] rounded-2xl border border-[#EAE3D5] dark:border-[#342F29] p-4 sm:p-5"
+              >
+                <h3 className="text-xs font-bold uppercase tracking-wider text-[#7A7368] dark:text-[#B8B0A4] mb-3">
+                  {groupName}
+                </h3>
+                <div className="grid grid-cols-4 sm:grid-cols-6 gap-2.5">
+                  {sounds.map((sound) => {
+                    const isActive = activeSound.symbol === sound.symbol;
+                    return (
+                      <button
+                        key={sound.symbol}
+                        type="button"
+                        onClick={() => handleSelectSound(sound)}
+                        className={`p-3 rounded-xl border text-center transition-all cursor-pointer active:scale-95 ${
+                          isActive
+                            ? 'bg-[#C9372C] dark:bg-[#DC4B40] text-white border-[#C9372C] dark:border-[#DC4B40] shadow-md'
+                            : 'bg-[#FBF9F5] dark:bg-[#25221E] border-[#E8E0D2] dark:border-[#342F29] hover:border-[#C9372C]/50 dark:hover:border-[#F87171]/50 text-[#1C1B18] dark:text-[#F3EFE8]'
+                        }`}
+                      >
+                        <div className="text-lg font-extrabold font-mono leading-none">{sound.symbol}</div>
+                        <div
+                          className={`font-hanzi text-xs mt-1.5 ${
+                            isActive ? 'text-white/90' : 'text-[#7A7368] dark:text-[#B8B0A4]'
+                          }`}
+                        >
+                          {sound.sampleChar}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Sticky Inspector Panel */}
+          <div className="lg:col-span-5 lg:sticky lg:top-20 bg-white dark:bg-[#1C1A17] rounded-3xl border border-[#EAE3D5] dark:border-[#342F29] p-6 shadow-xs space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <span className="text-xs font-semibold text-[#7A7368] dark:text-[#B8B0A4]">{activeSound.group}</span>
+                <div className="flex items-baseline gap-3 mt-1">
+                  <span className="text-5xl font-extrabold font-mono text-[#C9372C] dark:text-[#F87171]">
+                    {activeSound.symbol}
+                  </span>
+                  <span className="text-sm font-mono text-[#8C8478] dark:text-[#B8B0A4]">IPA {activeSound.ipa}</span>
+                </div>
+              </div>
+              <SpeakButton
+                text={activeSound.sampleChar}
+                rate={speechRate}
+                label="Nghe âm"
+                size="lg"
+                variant="solid"
+              />
+            </div>
+
+            <div className="rounded-2xl bg-[#FEF9EC] dark:bg-[#2E2513] border border-[#F5DFA6] dark:border-[#6B501B] p-4">
+              <div className="text-xs font-bold text-[#9A630E] dark:text-[#FBBF24] mb-1">
+                🇻🇳 Cách đọc tương đương tiếng Việt
+              </div>
+              <p className="text-sm font-semibold text-[#1C1B18] dark:text-[#FDE68A] leading-relaxed">
+                {activeSound.vietnameseTip}
+              </p>
+            </div>
+
+            <div className="rounded-2xl bg-[#F4EFE6] dark:bg-[#26221D] p-4 space-y-1">
+              <div className="text-xs font-bold text-[#5C574F] dark:text-[#B8B0A4] flex items-center gap-1.5">
+                <Info className="w-3.5 h-3.5 text-[#1D7A67] dark:text-[#34D399]" /> Khẩu hình miệng & lưỡi
+              </div>
+              <p className="text-sm text-[#3A3731] dark:text-[#E5DFD5] leading-relaxed">{activeSound.mouthTip}</p>
+            </div>
+
+            <div className="pt-3 border-t border-[#EAE3D5] dark:border-[#342F29] flex items-center justify-between">
+              <div>
+                <div className="text-xs text-[#7A7368] dark:text-[#B8B0A4]">Chữ Hán ví dụ</div>
+                <div className="flex items-center gap-2 mt-0.5">
+                  <span className="font-hanzi text-3xl font-bold text-[#1C1B18] dark:text-[#F3EFE8]">
+                    {activeSound.sampleChar}
+                  </span>
+                  <span className="font-mono text-base font-bold text-[#1D7A67] dark:text-[#34D399]">
+                    {activeSound.samplePinyin}
+                  </span>
+                </div>
+              </div>
+              <SpeakButton text={activeSound.sampleChar} rate={0.65} label="Nghe chậm 0.65x" size="md" />
+            </div>
+
+            {activeSubTab === 'initials' && (
+              <div className="text-xs text-[#6B655D] dark:text-[#B8B0A4] bg-[#FBF9F5] dark:bg-[#25221E] border border-[#EAE3D5] dark:border-[#342F29] rounded-xl p-3 leading-relaxed">
+                <strong className="text-[#1C1B18] dark:text-[#F3EFE8]">Cặp âm bật hơi cực quan trọng:</strong> b–p, d–t,
+                g–k, j–q, zh–ch, z–c. Hãy để một tờ giấy mỏng trước miệng: khi đọc nhóm sau (
+                <em>p, t, k, q, ch, c</em>), tờ giấy phải rung mạnh!
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: TONE SANDHI RULES */}
+      {activeSubTab === 'sandhi' && (
+        <div className="space-y-4">
+          <div className="rounded-2xl bg-[#FEF9EC] dark:bg-[#2E2513] border border-[#F5DFA6] dark:border-[#6B501B] p-4 text-sm text-[#5C4312] dark:text-[#FDE68A]">
+            <strong>Biến điệu (变调) là gì?</strong> Là hiện tượng dấu thanh viết trên Pinyin vẫn giữ nguyên, nhưng
+            khi đọc nối tiếp trong câu, người bản xứ đổi thanh điệu để phát âm tự nhiên và đỡ mỏi miệng. Chỉ cần nắm
+            chắc 3 quy tắc vàng dưới đây!
+          </div>
+
+          <div className="grid gap-5">
+            {SANDHI_RULES.map((rule) => (
+              <div
+                key={rule.id}
+                className="bg-white dark:bg-[#1C1A17] rounded-3xl border border-[#EAE3D5] dark:border-[#342F29] p-6 space-y-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-lg font-extrabold text-[#1C1B18] dark:text-[#F3EFE8]">{rule.title}</h3>
+                  <span className="font-mono text-xs sm:text-sm font-bold px-3 py-1 rounded-full bg-[#C9372C]/10 dark:bg-[#F87171]/15 text-[#C9372C] dark:text-[#F87171] border border-[#C9372C]/25 dark:border-[#F87171]/35">
+                    {rule.formula}
+                  </span>
+                </div>
+                <p className="text-sm text-[#4A463F] dark:text-[#D5CEC3] leading-relaxed">{rule.explanation}</p>
+                <div className="grid sm:grid-cols-3 gap-3">
+                  {rule.examples.map((ex) => (
+                    <div
+                      key={ex.hanzi}
+                      className="rounded-2xl bg-[#FBF9F5] dark:bg-[#25221E] border border-[#EAE3D5] dark:border-[#342F29] p-4 flex flex-col justify-between gap-2"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-hanzi text-2xl font-bold text-[#1C1B18] dark:text-[#F3EFE8]">
+                          {ex.hanzi}
+                        </span>
+                        <SpeakButton text={ex.hanzi} rate={speechRate} size="sm" />
+                      </div>
+                      <div className="space-y-0.5 text-xs">
+                        <div className="text-[#8C8478] dark:text-[#B8B0A4]">
+                          Viết: <span className="font-mono">{ex.writtenPinyin}</span>
+                        </div>
+                        <div className="text-[#C9372C] dark:text-[#F87171] font-bold">
+                          Đọc: <span className="font-mono">{ex.spokenPinyin}</span>
+                        </div>
+                      </div>
+                      <div className="text-xs font-semibold text-[#3A3731] dark:text-[#E5DFD5] pt-1 border-t border-[#EAE3D5] dark:border-[#342F29]">
+                        {ex.meaning}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

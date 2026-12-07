@@ -1,0 +1,541 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import HanziWriter from 'hanzi-writer';
+import {
+  CheckCircle2,
+  Eraser,
+  Eye,
+  EyeOff,
+  PenTool,
+  Play,
+  RefreshCw,
+  Sparkles,
+} from 'lucide-react';
+import { VOCAB_DATA } from '../data/vocabData';
+import type { ThemeMode } from '../types/learning';
+import { extractUniqueHanzi, speakChinese } from '../utils/speech';
+import { getVietnameseReading } from '../utils/vietnameseReading';
+import { SpeakButton } from './ToneText';
+
+interface WritingStudioProps {
+  initialChar: string;
+  speechRate: number;
+  practicedHanzi: string[];
+  onMarkHanziPracticed: (char: string) => void;
+  theme?: ThemeMode;
+}
+
+const DEFAULT_ANIMATE_MSG =
+  'Đang mô phỏng thứ tự nét chuẩn (Bút thuận). Nhấn "Tự viết kiểm tra" để luyện tay!';
+const DEFAULT_QUIZ_MSG = 'Hãy dùng chuột hoặc ngón tay vẽ từng nét theo đúng thứ tự!';
+
+const PRESET_GROUPS = [
+  {
+    label: 'Cơ bản & Số đếm',
+    chars: ['一', '二', '三', '十', '人', '大', '小', '中', '国', '天'],
+  },
+  {
+    label: 'Chào hỏi & Giao tiếp',
+    chars: ['你', '好', '我', '是', '叫', '谢', '请', '问', '再', '见'],
+  },
+  {
+    label: 'Gia đình & Đời sống',
+    chars: ['家', '爸', '妈', '学', '生', '老', '师', '吃', '喝', '茶'],
+  },
+  {
+    label: 'Hành động & Ngữ pháp',
+    chars: ['在', '有', '没', '想', '买', '钱', '坐', '把', '爱', '明'],
+  },
+];
+
+export const WritingStudio: React.FC<WritingStudioProps> = ({
+  initialChar,
+  speechRate,
+  practicedHanzi,
+  onMarkHanziPracticed,
+  theme = 'light',
+}) => {
+  const isDark = theme === 'dark';
+
+  const [activeChar, setActiveChar] = useState<string>(initialChar || '好');
+  const [customInput, setCustomInput] = useState<string>('');
+  const [mode, setMode] = useState<'animate' | 'quiz' | 'freehand'>('animate');
+  const [showOutline, setShowOutline] = useState(true);
+  const [writerError, setWriterError] = useState(false);
+
+  const writerResetKey = `${activeChar}|${mode}|${showOutline}|${theme}`;
+  const [quizStatus, setQuizStatus] = useState<{
+    key: string;
+    completed: boolean;
+    message: string;
+  }>({
+    key: writerResetKey,
+    completed: false,
+    message: DEFAULT_ANIMATE_MSG,
+  });
+
+  const isQuizStatusStale = quizStatus.key !== writerResetKey;
+  const quizCompleted = isQuizStatusStale ? false : quizStatus.completed;
+  const quizMessage = isQuizStatusStale
+    ? mode === 'quiz'
+      ? DEFAULT_QUIZ_MSG
+      : DEFAULT_ANIMATE_MSG
+    : quizStatus.message;
+
+  const writerContainerRef = useRef<HTMLDivElement | null>(null);
+  const writerInstanceRef = useRef<HanziWriter | null>(null);
+  const callbacksRef = useRef({ onMarkHanziPracticed, speechRate });
+
+  useEffect(() => {
+    callbacksRef.current = { onMarkHanziPracticed, speechRate };
+  }, [onMarkHanziPracticed, speechRate]);
+
+  // Freehand fallback canvas refs
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const isDrawingRef = useRef(false);
+
+  const selectCharacter = (char: string) => {
+    setActiveChar(char);
+    setWriterError(false);
+    setQuizStatus({
+      key: `${char}|${mode}|${showOutline}|${theme}`,
+      completed: false,
+      message: mode === 'quiz' ? DEFAULT_QUIZ_MSG : DEFAULT_ANIMATE_MSG,
+    });
+  };
+
+  const selectMode = (nextMode: 'animate' | 'quiz' | 'freehand') => {
+    setMode(nextMode);
+    setWriterError(false);
+    setQuizStatus({
+      key: `${activeChar}|${nextMode}|${showOutline}|${theme}`,
+      completed: false,
+      message: nextMode === 'quiz' ? DEFAULT_QUIZ_MSG : DEFAULT_ANIMATE_MSG,
+    });
+  };
+
+  const relatedVocabs = useMemo(() => {
+    return VOCAB_DATA.filter((v) => v.hanzi.includes(activeChar)).slice(0, 4);
+  }, [activeChar]);
+
+  const startQuizOnWriter = (writer: HanziWriter, targetChar: string, statusKey: string) => {
+    writer.quiz({
+      onMistake: () => {
+        setQuizStatus({
+          key: statusKey,
+          completed: false,
+          message:
+            'Nét vừa rồi chưa đúng thứ tự hoặc hướng — thử lại nhé (sai 2 lần sẽ hiện gợi ý màu đỏ)!',
+        });
+      },
+      onCorrectStroke: (data) => {
+        setQuizStatus({
+          key: statusKey,
+          completed: false,
+          message: `Tuyệt vời! Đúng nét ${data.strokeNum + 1} (còn ${data.strokesRemaining} nét).`,
+        });
+      },
+      onComplete: (summary) => {
+        setQuizStatus({
+          key: statusKey,
+          completed: true,
+          message: `Hoàn hảo! Bạn đã viết xong chữ "${targetChar}" với ${summary.totalMistakes} lỗi (+15 XP).`,
+        });
+        callbacksRef.current.onMarkHanziPracticed(targetChar);
+        speakChinese(targetChar, callbacksRef.current.speechRate);
+      },
+    });
+  };
+
+  // Initialize HanziWriter whenever activeChar, mode, showOutline, or theme changes (for animate/quiz)
+  useEffect(() => {
+    if (mode === 'freehand') return;
+    const container = writerContainerRef.current;
+    if (!container) return;
+
+    container.innerHTML = '';
+
+    const palette =
+      theme === 'dark'
+        ? {
+            strokeColor: '#F3EFE8',
+            radicalColor: '#F87171',
+            outlineColor: '#4A443C',
+            drawingColor: '#34D399',
+            highlightColor: '#F87171',
+          }
+        : {
+            strokeColor: '#1C1B18',
+            radicalColor: '#C9372C',
+            outlineColor: '#D6CCBC',
+            drawingColor: '#1D7A67',
+            highlightColor: '#C9372C',
+          };
+
+    try {
+      const writer = HanziWriter.create(container, activeChar, {
+        width: 280,
+        height: 280,
+        padding: 18,
+        showOutline,
+        strokeAnimationSpeed: 1.1,
+        delayBetweenStrokes: 260,
+        strokeColor: palette.strokeColor,
+        radicalColor: palette.radicalColor,
+        outlineColor: palette.outlineColor,
+        drawingColor: palette.drawingColor,
+        drawingWidth: 22,
+        highlightColor: palette.highlightColor,
+        showHintAfterMisses: 2,
+        onLoadCharDataError: () => {
+          setWriterError(true);
+          setMode('freehand');
+        },
+      });
+
+      writerInstanceRef.current = writer;
+
+      if (mode === 'animate') {
+        writer.animateCharacter();
+      } else if (mode === 'quiz') {
+        startQuizOnWriter(writer, activeChar, writerResetKey);
+      }
+    } catch {
+      // Fallback handled if SVG creation fails
+    }
+
+    return () => {
+      if (container) container.innerHTML = '';
+      writerInstanceRef.current = null;
+    };
+  }, [activeChar, mode, showOutline, theme, writerResetKey]);
+
+  // Freehand canvas handlers
+  const clearCanvas = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+  };
+
+  const getCanvasPoint = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current!;
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * canvas.width,
+      y: ((e.clientY - rect.top) / rect.height) * canvas.height,
+    };
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    canvas.setPointerCapture(e.pointerId);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const pt = getCanvasPoint(e);
+    isDrawingRef.current = true;
+    ctx.beginPath();
+    ctx.moveTo(pt.x, pt.y);
+    ctx.strokeStyle = isDark ? '#F3EFE8' : '#1C1B18';
+    ctx.lineWidth = 10;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!isDrawingRef.current || !canvasRef.current) return;
+    const ctx = canvasRef.current.getContext('2d');
+    if (!ctx) return;
+    const pt = getCanvasPoint(e);
+    ctx.lineTo(pt.x, pt.y);
+    ctx.stroke();
+  };
+
+  const handlePointerUp = () => {
+    isDrawingRef.current = false;
+  };
+
+  const handleApplyCustom = (e: React.FormEvent) => {
+    e.preventDefault();
+    const chars = extractUniqueHanzi(customInput);
+    if (chars.length > 0) {
+      selectCharacter(chars[0]);
+      setCustomInput('');
+    }
+  };
+
+  const handleReplay = () => {
+    if (mode === 'animate' && writerInstanceRef.current) {
+      writerInstanceRef.current.animateCharacter();
+    } else {
+      selectMode('animate');
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <span className="text-xs font-bold uppercase tracking-wider text-[#2B5EB8] dark:text-[#60A5FA]">
+            Phòng tập viết thư pháp số
+          </span>
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-[#1C1B18] dark:text-[#F3EFE8] mt-1">
+            Tập viết Chữ Hán trên ô Mễ Tự Cách (米字格)
+          </h2>
+          <p className="text-sm text-[#5C574F] dark:text-[#B8B0A4] mt-1">
+            Xem hoạt ảnh thứ tự từng nét chuẩn (màu đỏ là bộ thủ chính) và tự tay vẽ kiểm tra độ chính xác ngay trên
+            khung lưới.
+          </p>
+        </div>
+
+        {/* Custom Hanzi Input */}
+        <form onSubmit={handleApplyCustom} className="flex items-center gap-2">
+          <input
+            type="text"
+            value={customInput}
+            onChange={(e) => setCustomInput(e.target.value)}
+            placeholder="Nhập chữ Hán bất kỳ (vd: 爱)"
+            className="px-3.5 py-2 rounded-xl bg-white dark:bg-[#1C1A17] text-[#1C1B18] dark:text-[#F3EFE8] placeholder:text-[#8C8478] dark:placeholder:text-[#7E766B] border border-[#DCD2C0] dark:border-[#3A352E] text-sm focus:outline-none focus:border-[#C9372C] dark:focus:border-[#F87171] w-52"
+          />
+          <button
+            type="submit"
+            className="px-4 py-2 rounded-xl bg-[#1C1B18] dark:bg-[#F3EFE8] hover:bg-[#C9372C] dark:hover:bg-[#F87171] text-white dark:text-[#1C1B18] dark:hover:text-white text-xs font-bold transition-colors cursor-pointer"
+          >
+            Luyện chữ
+          </button>
+        </form>
+      </div>
+
+      <div className="grid lg:grid-cols-12 gap-6 items-start">
+        {/* Main Interactive Mi Zi Ge Board */}
+        <div className="lg:col-span-7 bg-white dark:bg-[#1C1A17] rounded-3xl border border-[#EAE3D5] dark:border-[#342F29] p-6 shadow-xs flex flex-col items-center space-y-5">
+          {/* Mode Switcher */}
+          <div className="w-full flex flex-wrap items-center justify-between gap-2">
+            <div className="inline-flex flex-wrap p-1 rounded-xl bg-[#EFE9DD] dark:bg-[#26221D] border border-[#E2D9C8] dark:border-[#342F29]">
+              <button
+                type="button"
+                onClick={() => selectMode('animate')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                  mode === 'animate'
+                    ? 'bg-white dark:bg-[#1C1A17] text-[#C9372C] dark:text-[#F87171] shadow-xs'
+                    : 'text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8]'
+                }`}
+              >
+                <Play className="w-3.5 h-3.5" /> Xem nét mẫu
+              </button>
+              <button
+                type="button"
+                onClick={() => selectMode('quiz')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                  mode === 'quiz'
+                    ? 'bg-white dark:bg-[#1C1A17] text-[#1D7A67] dark:text-[#34D399] shadow-xs'
+                    : 'text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8]'
+                }`}
+              >
+                <PenTool className="w-3.5 h-3.5" /> Tự viết kiểm tra
+              </button>
+              <button
+                type="button"
+                onClick={() => selectMode('freehand')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                  mode === 'freehand'
+                    ? 'bg-white dark:bg-[#1C1A17] text-[#2B5EB8] dark:text-[#60A5FA] shadow-xs'
+                    : 'text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8]'
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5" /> Viết tự do
+              </button>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setShowOutline((v) => !v)}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#F4EFE6] dark:bg-[#26221D] border border-transparent dark:border-[#342F29] text-xs font-semibold text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8] cursor-pointer transition-colors"
+              >
+                {showOutline ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                <span>{showOutline ? 'Bóng mờ' : 'Ẩn mẫu'}</span>
+              </button>
+              <SpeakButton text={activeChar} rate={speechRate} size="sm" />
+            </div>
+          </div>
+
+          {/* Mi Zi Ge Practice Square */}
+          <div className="relative w-[280px] h-[280px] rounded-2xl mizige-grid border-2 border-[#C9372C]/55 dark:border-[#F87171]/50 shadow-inner overflow-hidden select-none touch-none">
+            {mode !== 'freehand' ? (
+              <div ref={writerContainerRef} className="w-full h-full" />
+            ) : (
+              <>
+                {showOutline && (
+                  <div className="pointer-events-none absolute inset-0 flex items-center justify-center font-hanzi text-[210px] leading-none text-[#1C1B18]/12 dark:text-[#F3EFE8]/15">
+                    {activeChar}
+                  </div>
+                )}
+                <canvas
+                  ref={canvasRef}
+                  width={280}
+                  height={280}
+                  onPointerDown={handlePointerDown}
+                  onPointerMove={handlePointerMove}
+                  onPointerUp={handlePointerUp}
+                  onPointerLeave={handlePointerUp}
+                  className="relative z-10 w-full h-full cursor-crosshair"
+                />
+              </>
+            )}
+          </div>
+
+          {/* Feedback & Controls */}
+          <div
+            className={`w-full rounded-2xl px-4 py-3 text-xs sm:text-sm text-center font-medium ${
+              quizCompleted
+                ? 'bg-[#E6F4F1] dark:bg-[#132E27] text-[#146353] dark:text-[#6EE7B7] border border-[#B4DFD5] dark:border-[#245E4F]'
+                : 'bg-[#FBF9F5] dark:bg-[#25221E] text-[#4A463F] dark:text-[#D5CEC3] border border-[#EAE3D5] dark:border-[#342F29]'
+            }`}
+          >
+            {writerError
+              ? 'Không tải được dữ liệu nét trực tuyến — đã tự động chuyển sang bảng viết bút lông tự do!'
+              : mode === 'freehand'
+                ? `Bảng viết tự do trên ô Mễ Tự Cách — tập tô chữ "${activeChar}" thoải mái!`
+                : quizMessage}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
+            {mode === 'freehand' ? (
+              <>
+                <button
+                  type="button"
+                  onClick={clearCanvas}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] hover:bg-[#EAE1D2] dark:hover:bg-[#342F29] border border-transparent dark:border-[#342F29] text-xs font-bold text-[#1C1B18] dark:text-[#F3EFE8] cursor-pointer transition-colors"
+                >
+                  <Eraser className="w-4 h-4" /> Xóa bảng viết
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onMarkHanziPracticed(activeChar)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1D7A67] dark:bg-[#10B981] hover:opacity-90 text-white dark:text-[#08241C] text-xs font-bold cursor-pointer transition-opacity"
+                >
+                  <CheckCircle2 className="w-4 h-4" /> Xác nhận đã luyện (+15 XP)
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={handleReplay}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#C9372C] dark:bg-[#DC4B40] hover:bg-[#A62920] dark:hover:bg-[#E05C52] text-white text-xs font-bold shadow-xs cursor-pointer transition-colors"
+                >
+                  <Play className="w-3.5 h-3.5 fill-current" /> Chạy lại nét mẫu
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    selectMode('quiz');
+                    if (mode === 'quiz' && writerInstanceRef.current) {
+                      startQuizOnWriter(writerInstanceRef.current, activeChar, writerResetKey);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1D7A67] dark:bg-[#10B981] hover:bg-[#156252] dark:hover:opacity-90 text-white dark:text-[#08241C] text-xs font-bold shadow-xs cursor-pointer transition-all"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" /> {mode === 'quiz' ? 'Viết lại từ đầu' : 'Bắt đầu tự viết'}
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Right Side: Character Context & Preset Picker */}
+        <div className="lg:col-span-5 space-y-5">
+          {/* Character Info from Curriculum */}
+          <div className="bg-white dark:bg-[#1C1A17] rounded-3xl border border-[#EAE3D5] dark:border-[#342F29] p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <span className="font-hanzi text-4xl font-bold text-[#C9372C] dark:text-[#F87171]">
+                  {activeChar}
+                </span>
+                <div>
+                  <div className="text-xs font-bold uppercase tracking-wider text-[#7A7368] dark:text-[#B8B0A4]">
+                    Chữ đang luyện
+                  </div>
+                  <div className="text-sm font-semibold text-[#1C1B18] dark:text-[#F3EFE8]">
+                    {practicedHanzi.includes(activeChar)
+                      ? '✓ Bạn đã hoàn thành chữ này'
+                      : 'Chưa hoàn thành bài tập viết'}
+                  </div>
+                </div>
+              </div>
+              <SpeakButton text={activeChar} rate={0.7} label="Đọc chậm" size="sm" />
+            </div>
+
+            {relatedVocabs.length > 0 && (
+              <div className="pt-3 border-t border-[#F1EAE0] dark:border-[#342F29] space-y-2">
+                <div className="text-xs font-bold text-[#7A7368] dark:text-[#B8B0A4]">
+                  Từ vựng chứa chữ “{activeChar}”
+                </div>
+                {relatedVocabs.map((v) => (
+                  <div
+                    key={v.id}
+                    className="rounded-xl bg-[#FBF9F5] dark:bg-[#25221E] border border-[#EAE3D5] dark:border-[#342F29] p-3 flex items-center justify-between gap-2"
+                  >
+                    <div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-hanzi text-xl font-bold text-[#1C1B18] dark:text-[#F3EFE8]">
+                          {v.hanzi}
+                        </span>
+                        <span className="font-mono text-sm text-[#1D7A67] dark:text-[#34D399] font-semibold">
+                          {v.pinyin}
+                        </span>
+                        <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-[#E6F4F1] dark:bg-[#132E27] text-[#146353] dark:text-[#6EE7B7]">
+                          Đọc: {getVietnameseReading(v.pinyin, v.id)}
+                        </span>
+                      </div>
+                      <div className="text-sm font-medium text-[#5C574F] dark:text-[#B8B0A4] mt-0.5">{v.meaning}</div>
+                    </div>
+                    <SpeakButton text={v.hanzi} rate={speechRate} size="sm" variant="ghost" />
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Preset Character Groups */}
+          <div className="bg-white dark:bg-[#1C1A17] rounded-3xl border border-[#EAE3D5] dark:border-[#342F29] p-5 space-y-4">
+            <h3 className="text-sm font-extrabold text-[#1C1B18] dark:text-[#F3EFE8]">
+              Bộ chữ Hán trọng tâm để tập viết
+            </h3>
+            {PRESET_GROUPS.map((group) => (
+              <div key={group.label} className="space-y-2">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#8C8478] dark:text-[#B8B0A4]">
+                  {group.label}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {group.chars.map((ch) => {
+                    const isSelected = activeChar === ch;
+                    const isDone = practicedHanzi.includes(ch);
+                    return (
+                      <button
+                        key={ch}
+                        type="button"
+                        onClick={() => selectCharacter(ch)}
+                        className={`relative w-10 h-10 rounded-xl font-hanzi text-xl font-bold border transition-all cursor-pointer ${
+                          isSelected
+                            ? 'bg-[#C9372C] dark:bg-[#DC4B40] text-white border-[#C9372C] dark:border-[#DC4B40] shadow-sm'
+                            : isDone
+                              ? 'bg-[#E6F4F1] dark:bg-[#132E27] text-[#146353] dark:text-[#6EE7B7] border-[#B4DFD5] dark:border-[#245E4F]'
+                              : 'bg-[#FBF9F5] dark:bg-[#25221E] text-[#1C1B18] dark:text-[#F3EFE8] border-[#E5DDD0] dark:border-[#342F29] hover:border-[#C9372C] dark:hover:border-[#F87171]'
+                        }`}
+                      >
+                        {ch}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
