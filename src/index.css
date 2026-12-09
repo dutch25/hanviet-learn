@@ -34,6 +34,20 @@
   --tone-5: #6B655D;
 }
 
+html,
+body {
+  touch-action: manipulation;
+  overscroll-behavior-y: contain;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+input,
+textarea,
+select {
+  font-size: 16px;
+}
+
 .dark {
   color-scheme: dark;
   --color-paper: #141210;
