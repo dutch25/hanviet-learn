@@ -27,6 +27,28 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
   const [query, setQuery] = useState('');
   const [levelFilter, setLevelFilter] = useState<'ALL' | HskLevel>('ALL');
   const [savedOnly, setSavedOnly] = useState(false);
+  const [recentQueries, setRecentQueries] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('hanngu_dict_history');
+      return raw ? (JSON.parse(raw) as string[]) : ['nihao', 'xiexie', 'kafei'];
+    } catch {
+      return ['nihao', 'xiexie', 'kafei'];
+    }
+  });
+
+  const recordSearch = (term: string) => {
+    const clean = term.trim();
+    if (!clean || clean.length < 2) return;
+    setRecentQueries((prev) => {
+      const next = [clean, ...prev.filter((x) => x !== clean)].slice(0, 6);
+      try {
+        localStorage.setItem('hanngu_dict_history', JSON.stringify(next));
+      } catch {
+        // Ignore
+      }
+      return next;
+    });
+  };
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [localViewMode, setLocalViewMode] = useState<ReadingViewMode | null>(null);
 
@@ -100,6 +122,10 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            onBlur={() => recordSearch(query)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') recordSearch(query);
+            }}
             placeholder="Tìm theo chữ Hán, Pinyin (vd: xie xie), Hán-Việt hoặc nghĩa tiếng Việt..."
             className="w-full pl-11 pr-10 py-3 rounded-2xl bg-white dark:bg-[#1C1A17] border border-[#DCD2C0] dark:border-[#3A352E] text-sm text-[#1C1B18] dark:text-[#F3EFE8] placeholder:text-[#8C8478] dark:placeholder:text-[#7E766B] focus:outline-none focus:border-[#C9372C] dark:focus:border-[#F87171] shadow-2xs"
           />
@@ -134,6 +160,22 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
       </div>
 
       {/* Filter Status & R2 View Switcher */}
+      {recentQueries.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <span className="text-[#7A7368] dark:text-[#9D9589] font-medium mr-1">Tìm nhanh:</span>
+          {recentQueries.map((term) => (
+            <button
+              key={term}
+              type="button"
+              onClick={() => setQuery(term)}
+              className="px-2.5 py-1 rounded-full bg-[#F4EFE6] dark:bg-[#26221D] border border-[#E5DDD0] dark:border-[#342F29] text-[#3A3731] dark:text-[#E5DFD5] hover:border-[#C9372C]/50 cursor-pointer"
+            >
+              {term}
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-[#1C1A17] border border-[#EAE3D5] dark:border-[#342F29] rounded-2xl px-4 py-2.5">
         <div className="flex items-center gap-3 flex-wrap">
           <div className="text-xs text-[#7A7368] dark:text-[#B8B0A4] font-medium">

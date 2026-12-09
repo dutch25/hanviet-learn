@@ -5,7 +5,7 @@ const config: CapacitorConfig = {
   appName: 'HánNgữ Studio',
   webDir: 'dist',
   ios: {
-    contentInset: 'automatic',
+    contentInset: 'never',
   },
   plugins: {
     CapacitorUpdater: {

@@ -3,6 +3,7 @@ import { Award, CheckCircle2, Clock, GraduationCap, RotateCcw, Volume2, XCircle 
 import { HSK_MOCK_EXAMS, type HskMockExam } from '../data/hskTestData';
 import type { HskLevel, LearningProgress } from '../types/learning';
 import { speakChinese } from '../utils/speech';
+import { playFeedbackSound } from '../utils/soundFeedback';
 import { SpeakButton } from './ToneText';
 
 interface HskMockTestViewProps {
@@ -21,6 +22,7 @@ export const HskMockTestView: React.FC<HskMockTestViewProps> = ({ progress, onRe
     const correctCount = activeExam.questions.filter((q) => answers[q.id] === q.correctIndex).length;
     const percent = Math.round((correctCount / activeExam.questions.length) * 100);
     setSubmitted(true);
+    playFeedbackSound(percent >= activeExam.passPercent ? 'correct' : 'wrong');
     onRecordHskScore(activeExam.level, percent);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [activeExam, answers, onRecordHskScore, submitted]);

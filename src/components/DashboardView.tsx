@@ -162,11 +162,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </button>
               <button
                 type="button"
+                onClick={() => onNavigate('practice')}
+                className="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-white/10 hover:bg-white/16 border border-white/20 text-white font-semibold text-sm transition-all cursor-pointer"
+              >
+                <Sparkles className="w-4 h-4 text-[#FDE68A]" />
+                <span>Ôn nhanh 3 phút</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => onNavigate('pinyin')}
                 className="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-white/10 hover:bg-white/16 border border-white/20 text-white font-semibold text-sm transition-all cursor-pointer"
               >
                 <Volume2 className="w-4 h-4" />
-                <span>Luyện 4 Thanh điệu trước</span>
+                <span>Luyện 4 Thanh điệu</span>
               </button>
             </div>
           </div>

@@ -185,7 +185,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   );
 
   return (
-    <div className="min-h-dvh flex bg-[#FBF9F5] dark:bg-[#141210] text-[#1C1B18] dark:text-[#F3EFE8] transition-colors duration-200">
+    <div className="min-h-full flex bg-[#FBF9F5] dark:bg-[#141210] text-[#1C1B18] dark:text-[#F3EFE8] transition-colors duration-200">
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:flex-col lg:w-72 lg:fixed lg:inset-y-0 bg-[#FCFBF8] dark:bg-[#1A1815] border-r border-[#EAE3D5] dark:border-[#342F29] z-30">
         {sidebarContent}
@@ -317,12 +317,12 @@ export const AppShell: React.FC<AppShellProps> = ({
         {/* Mobile Bottom Tab Bar */}
         <nav
           aria-label="Điều hướng nhanh"
-          className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[#FCFBF8]/95 dark:bg-[#1A1815]/95 backdrop-blur-md border-t border-[#EAE3D5] dark:border-[#342F29] pb-[env(safe-area-inset-bottom)]"
+          className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[#FCFBF8]/95 dark:bg-[#1A1815]/95 backdrop-blur-md border-t border-[#EAE3D5] dark:border-[#342F29] pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_20px_rgba(0,0,0,0.04)] dark:shadow-[0_-4px_20px_rgba(0,0,0,0.25)]"
         >
-          <div className="grid grid-cols-5 h-15">
+          <div className="grid grid-cols-5 h-14 max-w-lg mx-auto">
             {(
               [
-                { id: 'dashboard', label: 'Tổng quan', icon: Compass },
+                { id: 'dashboard', label: 'Trang chủ', icon: Compass },
                 { id: 'lessons', label: 'Khóa học', icon: BookOpen },
                 { id: 'reading', label: 'Bài đọc', icon: BookOpenText },
                 { id: 'practice', label: 'Ôn tập', icon: Sparkles },
@@ -335,13 +335,16 @@ export const AppShell: React.FC<AppShellProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => onTabChange(item.id)}
-                  className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors cursor-pointer ${
+                  className={`relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors cursor-pointer ${
                     active
                       ? 'text-[#C9372C] dark:text-[#F87171]'
                       : 'text-[#6B655D] dark:text-[#9D9589]'
                   }`}
                 >
-                  <Icon className="w-5 h-5" />
+                  {active && (
+                    <span className="absolute top-0 inset-x-4 h-0.5 rounded-full bg-[#C9372C] dark:bg-[#F87171]" />
+                  )}
+                  <Icon className={`w-5 h-5 ${active ? 'scale-105' : ''} transition-transform`} />
                   <span>{item.label}</span>
                 </button>
               );
@@ -349,10 +352,10 @@ export const AppShell: React.FC<AppShellProps> = ({
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-[#6B655D] dark:text-[#9D9589] cursor-pointer"
+              className="relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-[#6B655D] dark:text-[#9D9589] cursor-pointer"
             >
               <Menu className="w-5 h-5" />
-              <span>Thêm</span>
+              <span>Menu</span>
             </button>
           </div>
         </nav>

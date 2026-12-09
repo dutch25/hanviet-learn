@@ -603,6 +603,52 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
 
                     {renderSentenceTokens(sentence, true)}
 
+                    {selectedToken && selectedToken.sentenceId === sentence.id && (
+                      <div className="rounded-xl bg-[#FBF9F5] dark:bg-[#25221E] border border-[#C9372C]/35 dark:border-[#F87171]/40 p-3.5 space-y-2 shadow-xs">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+                            <span className="font-hanzi text-2xl font-bold text-[#1C1B18] dark:text-[#F3EFE8]">
+                              {selectedToken.token.hanzi}
+                            </span>
+                            <span className="font-mono text-sm font-bold text-[#C9372C] dark:text-[#F87171]">
+                              {selectedToken.token.pinyin}
+                            </span>
+                            <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-[#E6F4F1] dark:bg-[#132E27] text-[#146353] dark:text-[#6EE7B7]">
+                              Đọc: {getVietnameseReading(selectedToken.token.pinyin)}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <SpeakButton
+                              text={selectedToken.token.hanzi}
+                              rate={progress.preferences.speechRate}
+                              size="sm"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => onOpenWritingChar(Array.from(selectedToken.token.hanzi)[0])}
+                              className="p-1.5 rounded-lg bg-white dark:bg-[#1C1A17] border border-[#E5DDD0] dark:border-[#342F29] text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#C9372C] cursor-pointer"
+                              title="Tập viết chữ này"
+                            >
+                              <PenTool className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setSelectedToken(null)}
+                              className="px-2 py-1 rounded-lg text-xs font-bold text-[#7A7368] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8] cursor-pointer"
+                              aria-label="Đóng giải thích từ"
+                            >
+                              ✕
+                            </button>
+                          </div>
+                        </div>
+                        {selectedToken.token.meaning && (
+                          <div className="text-sm sm:text-base font-bold text-[#1C1B18] dark:text-[#F3EFE8]">
+                            {selectedToken.token.meaning}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
                     {showTranslation && (
                       <p className="text-sm text-[#3A3731] dark:text-[#E5DFD5] pt-1 border-t border-[#F4EFE6] dark:border-[#2B2621]">
                         {sentence.translation}
