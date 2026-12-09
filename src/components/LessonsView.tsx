@@ -722,7 +722,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
       </div>
 
       {/* Lesson Workspace Tabs */}
-      <div className="sticky top-[calc(var(--backbar-height,0px)+8px)] z-20 grid grid-cols-2 sm:flex sm:flex-wrap gap-2 bg-[#F3EDE2]/95 dark:bg-[#221F1B]/95 backdrop-blur-md p-2 rounded-2xl border border-[#DFD5C3] dark:border-[#3A342C] shadow-sm">
+      <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 bg-[#EFE9DD] dark:bg-[#26221D] p-1.5 rounded-2xl border border-[#E2D9C8] dark:border-[#342F29]">
         {[
           { id: 'vocab', label: `1. Từ vựng (${lessonVocabs.length})`, icon: BookOpen },
           { id: 'dialogue', label: `2. Hội thoại (${selectedLesson.dialogue.length} câu)`, icon: MessageSquare },

@@ -8,7 +8,9 @@ export type NavTab =
   | 'writing'
   | 'practice'
   | 'hsktest'
-  | 'dictionary';
+  | 'dictionary'
+  | 'quests'
+  | 'more';
 
 export type ThemeMode = 'light' | 'dark';
 export type ReadingViewMode = 'list' | 'flashcard';

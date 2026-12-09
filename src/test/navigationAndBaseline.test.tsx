@@ -107,7 +107,8 @@ describe('Baseline & R1 UX/UI Navigation & Regression', () => {
 
     // 2. Reading -> Passage -> Writing -> BackBar returns to the exact Reading passage
     const bottomNav = screen.getByRole('navigation', { name: /Điều hướng nhanh/i });
-    await user.click(within(bottomNav).getByRole('button', { name: /Bài đọc/i }));
+    await user.click(within(bottomNav).getByTestId('bottom-menu-btn'));
+    await user.click(await screen.findByRole('button', { name: /Đọc hiểu phân cấp/i }));
 
     const passageCard = await screen.findByTestId('reading-card-read-hsk1-1');
     await user.click(passageCard);

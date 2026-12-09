@@ -459,8 +459,8 @@ export const AppShell: React.FC<AppShellProps> = ({
               [
                 { id: 'dashboard', label: 'Trang chủ', icon: Compass },
                 { id: 'lessons', label: 'Khóa học', icon: BookOpen },
-                { id: 'reading', label: 'Bài đọc', icon: BookOpenText },
                 { id: 'practice', label: 'Ôn tập', icon: Sparkles },
+                { id: 'quests', label: 'Nhiệm vụ', icon: Flame },
               ] as const
             ).map((item) => {
               const Icon = item.icon;
@@ -486,25 +486,21 @@ export const AppShell: React.FC<AppShellProps> = ({
             })}
             <button
               type="button"
-              onClick={() => setMobileMenuOpen(true)}
+              onClick={() => onTabChange('more')}
               data-testid="bottom-menu-btn"
               className={`relative min-h-[44px] py-1.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors cursor-pointer ${
-                isSecondaryTab
+                activeTab === 'more' || isSecondaryTab
                   ? 'text-[#C9372C] dark:text-[#F87171]'
                   : 'text-[#6E675C] dark:text-[#A8A095]'
               }`}
             >
-              {isSecondaryTab && (
+              {(activeTab === 'more' || isSecondaryTab) && (
                 <>
                   <span className="absolute top-0 inset-x-4 h-0.5 rounded-full bg-[#C9372C] dark:bg-[#F87171]" />
-                  <span
-                    aria-hidden="true"
-                    className="absolute top-1.5 right-4 w-1.5 h-1.5 rounded-full bg-[#C9372C] dark:bg-[#F87171]"
-                  />
                 </>
               )}
               <Menu className="w-5 h-5" />
-              <span>Menu</span>
+              <span>Thêm</span>
             </button>
           </div>
         </nav>

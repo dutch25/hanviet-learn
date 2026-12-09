@@ -8,6 +8,7 @@ import { LessonsView } from './components/LessonsView';
 import { PinyinToneLab } from './components/PinyinToneLab';
 import { PracticeArena } from './components/PracticeArena';
 import { QuickLookupModal } from './components/QuickLookupModal';
+import { QuestBoard } from './components/QuestBoard';
 import { RadicalsView } from './components/RadicalsView';
 import { ReadingView } from './components/ReadingView';
 import { WritingStudio } from './components/WritingStudio';
@@ -109,6 +110,10 @@ function getContextualSourceLabel(
   switch (tab) {
     case 'dashboard':
       return 'Quay lại Trang chủ';
+    case 'quests':
+      return 'Quay lại Nhiệm vụ';
+    case 'more':
+      return 'Quay lại Thêm';
     case 'pinyin':
       return 'Quay lại Pinyin';
     case 'radicals':
@@ -819,6 +824,51 @@ export function App() {
           restoreToken={restoreToken}
           onTrackActivity={recordQuestActivity}
         />
+      )}
+
+      {activeTab === 'quests' && (
+        <div className="space-y-4">
+          <QuestBoard
+            dailyQuests={dailyQuests}
+            weeklyQuests={weeklyQuests}
+            onClaimQuest={claimQuestReward}
+            onNavigate={handleTabChange}
+          />
+        </div>
+      )}
+
+      {activeTab === 'more' && (
+        <div className="space-y-5">
+          <div>
+            <h2 className="text-xl sm:text-2xl font-extrabold text-[#1C1B18] dark:text-[#F3EFE8]">
+              Khám phá & Công cụ học tập
+            </h2>
+            <p className="text-xs sm:text-sm text-[#6B655D] dark:text-[#A39B8F] mt-1">
+              Chọn nhanh chuyên mục bạn muốn học hoặc tra cứu.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {[
+              { id: 'reading' as const, title: '📖 Đọc hiểu phân cấp', desc: 'Bài đọc HSK 1–3 kèm audio & tra từ tại chỗ' },
+              { id: 'writing' as const, title: '✍️ Tập viết Hán tự', desc: 'Viết theo nét chuẩn 米字格 & viết từ trí nhớ' },
+              { id: 'hsktest' as const, title: '📝 Thi thử HSK 1–3', desc: 'Đề thi bấm giờ thực chiến & chấm điểm' },
+              { id: 'dictionary' as const, title: '🔍 Từ điển & Bộ thủ', desc: 'Tra Hán/Pinyin/Việt, Sổ tay & 16 bộ thủ' },
+              { id: 'pinyin' as const, title: '🎵 Pinyin & Thanh điệu', desc: 'Đồ thị 4 thanh, biến điệu & luyện nghe cặp âm' },
+              { id: 'radicals' as const, title: '🧱 214 Bộ thủ', desc: 'Chiết tự chữ Hán & mẹo nhớ qua hình ảnh' },
+              { id: 'grammar' as const, title: '📘 Ngữ pháp tiếng Trung', desc: 'Chủ ngữ, đại từ, giới từ & cấu trúc câu' },
+            ].map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleTabChange(item.id)}
+                className="p-4 rounded-2xl bg-white dark:bg-[#1C1A17] border border-[#E6DFD1] dark:border-[#342F29] hover:border-[#C9372C] text-left transition-all cursor-pointer space-y-1 min-h-[76px]"
+              >
+                <div className="text-base font-extrabold text-[#1C1B18] dark:text-[#F3EFE8]">{item.title}</div>
+                <div className="text-xs text-[#6B655D] dark:text-[#A39B8F]">{item.desc}</div>
+              </button>
+            ))}
+          </div>
+        </div>
       )}
 
       <QuickLookupModal

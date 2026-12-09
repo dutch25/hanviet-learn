@@ -25,15 +25,8 @@ import type {
   QuestProgressItem,
   QuestScope,
 } from '../types/learning';
-import {
-  buildQuestProgressItems,
-  generateDailyQuests,
-  generateWeeklyQuests,
-  getLocalDateKey,
-  getLocalIsoWeekKey,
-} from '../utils/quests';
+import { getLocalDateKey, getLocalIsoWeekKey } from '../utils/quests';
 import { getVietnameseReading } from '../utils/vietnameseReading';
-import { QuestBoard } from './QuestBoard';
 import { SpeakButton, ToneHanzi, ToneLegendBar, TonePinyin } from './ToneText';
 
 interface DashboardViewProps {
@@ -63,9 +56,9 @@ function hashDateKey(dateKey: string): number {
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   progress,
-  dailyQuests,
-  weeklyQuests,
-  onClaimQuest,
+  dailyQuests: _dailyQuests,
+  weeklyQuests: _weeklyQuests,
+  onClaimQuest: _onClaimQuest,
   onNavigate,
   onOpenLesson,
   onOpenWritingChar,
@@ -94,26 +87,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     const dayIndex = hashDateKey(sessionSnapshot.dateKey) % Math.max(1, VOCAB_DATA.length);
     return VOCAB_DATA[dayIndex];
   }, [sessionSnapshot.dateKey]);
-
-  const effectiveDailyQuests = useMemo(() => {
-    if (dailyQuests) return dailyQuests;
-    const period = progress.questState?.daily ?? {
-      periodKey: sessionSnapshot.dateKey,
-      counters: {},
-      claimedIds: [],
-    };
-    return buildQuestProgressItems(generateDailyQuests(period.periodKey), period);
-  }, [dailyQuests, progress.questState?.daily, sessionSnapshot.dateKey]);
-
-  const effectiveWeeklyQuests = useMemo(() => {
-    if (weeklyQuests) return weeklyQuests;
-    const period = progress.questState?.weekly ?? {
-      periodKey: sessionSnapshot.weekKey,
-      counters: {},
-      claimedIds: [],
-    };
-    return buildQuestProgressItems(generateWeeklyQuests(period.periodKey), period);
-  }, [weeklyQuests, progress.questState?.weekly, sessionSnapshot.weekKey]);
 
   const dueSrsCount = useMemo(() => {
     return VOCAB_DATA.filter((v) => {
@@ -357,7 +330,34 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </p>
               )}
 
+              {wordOfDay.example && (
+                <div className="mt-3 p-3 rounded-xl bg-[#FAF6EE] dark:bg-[#25221E] border border-[#E6DFD1] dark:border-[#342F29] space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#B45309] dark:text-[#FBBF24]">
+                      Ví dụ áp dụng
+                    </span>
+                    <SpeakButton text={wordOfDay.example.hanzi} rate={progress.preferences.speechRate} size="sm" />
+                  </div>
+                  <div className="text-base font-bold font-hanzi text-[#1C1B18] dark:text-[#F3EFE8]">
+                    {wordOfDay.example.hanzi}
+                  </div>
+                  <div className="text-xs font-mono text-[#0F766E] dark:text-[#2DD4BF]">
+                    {wordOfDay.example.pinyin}
+                  </div>
+                  <div className="text-xs sm:text-sm text-[#4A453E] dark:text-[#D1C9BE]">
+                    {wordOfDay.example.meaning}
+                  </div>
+                </div>
+              )}
+
               <div className="mt-3.5 pt-3 border-t border-[#EAE3D5] dark:border-[#342F29] flex flex-wrap items-center justify-between gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('dictionary')}
+                  className="text-xs font-bold text-[#C9372C] dark:text-[#F87171] hover:underline cursor-pointer"
+                >
+                  Xem chi tiết trong Từ điển →
+                </button>
                 <span className="text-xs text-[#6E675C] dark:text-[#A8A095] truncate flex-1 min-w-0">
                   {wordOfDay.example.hanzi}
                 </span>
@@ -433,14 +433,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
       </section>
-
-      {/* Daily & Weekly Quest Board (R2) */}
-      <QuestBoard
-        dailyQuests={effectiveDailyQuests}
-        weeklyQuests={effectiveWeeklyQuests}
-        onClaimQuest={onClaimQuest ?? (() => {})}
-        onNavigate={onNavigate}
-      />
 
       {/* Daily Study Goal Banner */}
       <section
