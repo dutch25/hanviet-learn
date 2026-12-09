@@ -140,6 +140,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>(
     preservedContext?.expandedIds ?? {},
   );
+  const [visibleCount, setVisibleCount] = useState(24);
   const [localViewMode, setLocalViewMode] = useState<ReadingViewMode | null>(null);
   const [selectedRadical, setSelectedRadical] = useState<string | null>(
     preservedContext?.selectedRadical ?? null,
@@ -514,7 +515,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
         />
       ) : (
         <div data-testid="dictionary-list" className="space-y-1.5">
-          {results.map((item) => {
+          {results.slice(0, visibleCount).map((item) => {
             const mastered = progress.masteredVocabIds.includes(item.id);
             const chars = extractUniqueHanzi(item.hanzi);
             const firstChar = chars[0];
@@ -718,6 +719,17 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
               </div>
             );
           })}
+          {results.length > visibleCount && (
+            <div className="pt-3 flex justify-center">
+              <button
+                type="button"
+                onClick={() => setVisibleCount((c) => c + 24)}
+                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-white dark:bg-[#1C1A17] border border-[#E6DFD1] dark:border-[#342F29] text-sm font-bold text-[#C9372C] dark:text-[#F87171] hover:border-[#C9372C] cursor-pointer shadow-2xs"
+              >
+                Xem thêm 24 từ (còn {results.length - visibleCount} từ)
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>
