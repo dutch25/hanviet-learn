@@ -11,6 +11,7 @@
   --color-paper-warm: #F4EFE6;
   --color-ink: #1C1B18;
   --color-ink-muted: #5C574F;
+  --color-text-muted: #6E675C;
   --color-vermilion: #C9372C;
   --color-vermilion-dark: #A62920;
   --color-jade: #1D7A67;
@@ -27,11 +28,13 @@
   --color-border-subtle: #EAE3D5;
   --color-ink: #1C1B18;
   --color-ink-muted: #5C574F;
+  --text-muted: #6E675C;
+  --backbar-height: 0px;
   --tone-1: #C9372C;
   --tone-2: #C4871D;
   --tone-3: #1D7A67;
   --tone-4: #2B5EB8;
-  --tone-5: #6B655D;
+  --tone-5: #6E675C;
 }
 
 html,
@@ -58,12 +61,13 @@ select {
   --color-surface-elevated: #25221E;
   --color-border-subtle: #342F29;
   --color-ink: #F3EFE8;
-  --color-ink-muted: #B8B0A4;
+  --color-ink-muted: #A8A095;
+  --text-muted: #A8A095;
   --tone-1: #F87171;
   --tone-2: #FBBF24;
   --tone-3: #34D399;
   --tone-4: #60A5FA;
-  --tone-5: #B8B0A4;
+  --tone-5: #A8A095;
 }
 
 @layer base {

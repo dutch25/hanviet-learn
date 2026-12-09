@@ -7,44 +7,52 @@ import {
   Clock,
   GraduationCap,
   RotateCcw,
-  Volume2,
   XCircle,
 } from 'lucide-react';
 import { HSK_MOCK_EXAMS, type HskMockExam } from '../data/hskTestData';
-import type { HskLevel, LearningProgress } from '../types/learning';
-import type { BackBarAction } from '../types/navigation';
-import { speakChinese } from '../utils/speech';
+import type { HskMockTestViewProps } from '../types/navigation';
 import { playFeedbackSound } from '../utils/soundFeedback';
 import { BackBar } from './BackBar';
 import { SpeakButton } from './ToneText';
-
-interface HskMockTestViewProps {
-  progress: LearningProgress;
-  onRecordHskScore: (level: HskLevel, percentScore: number) => void;
-  backAction?: BackBarAction;
-}
 
 export const HskMockTestView: React.FC<HskMockTestViewProps> = ({
   progress,
   onRecordHskScore,
   backAction,
+  onLogMistake,
 }) => {
   const [activeExam, setActiveExam] = useState<HskMockExam | null>(null);
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [submitted, setSubmitted] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [showExitConfirm, setShowExitConfirm] = useState(false);
+  const [showSubmitConfirm, setShowSubmitConfirm] = useState(false);
 
   const handleSubmit = useCallback(() => {
     if (!activeExam || submitted) return;
     const correctCount = activeExam.questions.filter((q) => answers[q.id] === q.correctIndex).length;
     const percent = Math.round((correctCount / activeExam.questions.length) * 100);
+    if (onLogMistake) {
+      for (const q of activeExam.questions) {
+        if (answers[q.id] !== q.correctIndex) {
+          onLogMistake({
+            kind: 'quiz',
+            key: q.id,
+            ...(q.hanziDisplay || q.audioText ? { hanzi: q.hanziDisplay ?? q.audioText } : {}),
+            ...(q.pinyinDisplay ? { pinyin: q.pinyinDisplay } : {}),
+            prompt: q.prompt,
+            correctAnswer: q.options[q.correctIndex] ?? '',
+          });
+        }
+      }
+    }
     setSubmitted(true);
     setShowExitConfirm(false);
+    setShowSubmitConfirm(false);
     playFeedbackSound(percent >= activeExam.passPercent ? 'correct' : 'wrong');
     onRecordHskScore(activeExam.level, percent);
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [activeExam, answers, onRecordHskScore, submitted]);
+  }, [activeExam, answers, onLogMistake, onRecordHskScore, submitted]);
 
   useEffect(() => {
     if (!activeExam || submitted) return;
@@ -70,21 +78,28 @@ export const HskMockTestView: React.FC<HskMockTestViewProps> = ({
   }, [activeExam, secondsLeft, submitted, handleSubmit]);
 
   useEffect(() => {
-    if (!showExitConfirm) return;
+    if ((!showExitConfirm && !showSubmitConfirm) || submitted) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setShowExitConfirm(false);
+        setShowSubmitConfirm(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [showExitConfirm]);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [showExitConfirm, showSubmitConfirm, submitted]);
 
   const startExam = (exam: HskMockExam) => {
     setActiveExam(exam);
     setAnswers({});
     setSubmitted(false);
     setShowExitConfirm(false);
+    setShowSubmitConfirm(false);
     setSecondsLeft(exam.durationMinutes * 60);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -182,6 +197,16 @@ export const HskMockTestView: React.FC<HskMockTestViewProps> = ({
   const handleConfirmExit = () => {
     setActiveExam(null);
     setShowExitConfirm(false);
+    setShowSubmitConfirm(false);
+  };
+
+  const handleRequestSubmit = () => {
+    if (!activeExam || submitted) return;
+    if (answeredCount < totalQ) {
+      setShowSubmitConfirm(true);
+      return;
+    }
+    handleSubmit();
   };
 
   return (
@@ -215,7 +240,14 @@ export const HskMockTestView: React.FC<HskMockTestViewProps> = ({
 
         <div className="flex items-center gap-2 shrink-0">
           {!submitted && (
-            <div className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-[#FEF9EC] dark:bg-[#2E2513] border border-[#F5DFA6] dark:border-[#6B501B] text-[#9A630E] dark:text-[#FDE68A] font-mono text-sm font-bold">
+            <div
+              data-testid="hsk-countdown-timer"
+              className={`inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl border font-mono text-sm font-bold transition-colors ${
+                secondsLeft <= 60
+                  ? 'bg-[#FDECEC] dark:bg-[#331817] border-[#F5C2BE] dark:border-[#6E2823] text-[#C9372C] dark:text-[#FCA5A5] animate-pulse'
+                  : 'bg-[#FEF9EC] dark:bg-[#2E2513] border-[#F5DFA6] dark:border-[#6B501B] text-[#9A630E] dark:text-[#FDE68A]'
+              }`}
+            >
               <Clock className="w-4 h-4 shrink-0" />
               <span>{formatTime(secondsLeft)}</span>
             </div>
@@ -269,6 +301,60 @@ export const HskMockTestView: React.FC<HskMockTestViewProps> = ({
                 className="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl bg-[#C9372C] dark:bg-[#DC4B40] hover:bg-[#A62920] text-white text-xs font-bold cursor-pointer transition-colors"
               >
                 Xác nhận thoát
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Incomplete Submit Confirmation Modal Overlay (UX-11b) */}
+      {showSubmitConfirm && !submitted && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+          onClick={() => setShowSubmitConfirm(false)}
+        >
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="hsk-submit-confirm-title"
+            aria-describedby="hsk-submit-confirm-desc"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-3xl bg-[#FEF9EC] dark:bg-[#2E2513] border-2 border-[#F3D89B] dark:border-[#856220] p-5 sm:p-6 space-y-4 shadow-xl"
+          >
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="w-5 h-5 text-[#B45309] dark:text-[#FBBF24] shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <h4
+                  id="hsk-submit-confirm-title"
+                  className="text-base font-extrabold text-[#1C1B18] dark:text-[#FDE68A]"
+                >
+                  Bạn vẫn còn câu chưa trả lời!
+                </h4>
+                <p
+                  id="hsk-submit-confirm-desc"
+                  className="text-xs sm:text-sm text-[#5C4312] dark:text-[#FDE68A]/90 leading-relaxed"
+                >
+                  Bạn mới hoàn thành <strong>{answeredCount}/{totalQ}</strong> câu (còn{' '}
+                  <strong>{totalQ - answeredCount}</strong> câu bỏ trống). Bạn chắc chắn muốn nộp bài ngay?
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowSubmitConfirm(false)}
+                className="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl bg-white dark:bg-[#1C1A17] border border-[#E5DDD0] dark:border-[#342F29] text-xs font-bold text-[#1C1B18] dark:text-[#F3EFE8] hover:border-[#1D7A67] cursor-pointer transition-colors"
+              >
+                Tiếp tục làm bài
+              </button>
+              <button
+                type="button"
+                data-testid="hsk-confirm-submit-btn"
+                onClick={handleSubmit}
+                className="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl bg-[#1D7A67] hover:bg-[#156252] dark:bg-[#10B981] dark:text-[#08241C] text-white text-xs font-bold cursor-pointer transition-colors"
+              >
+                Xác nhận nộp bài
               </button>
             </div>
           </div>
@@ -331,13 +417,13 @@ export const HskMockTestView: React.FC<HskMockTestViewProps> = ({
                   <h4 className="font-bold text-base text-[#1C1B18] dark:text-[#F3EFE8] mt-2">{q.prompt}</h4>
                 </div>
                 {q.audioText && (
-                  <button
-                    type="button"
-                    onClick={() => speakChinese(q.audioText!, progress.preferences.speechRate)}
-                    className="shrink-0 inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3.5 py-2 rounded-xl bg-[#C9372C] dark:bg-[#DC4B40] text-white text-xs font-bold cursor-pointer"
-                  >
-                    <Volume2 className="w-4 h-4" /> Nghe
-                  </button>
+                  <SpeakButton
+                    text={q.audioText}
+                    rate={progress.preferences.speechRate}
+                    label="Nghe"
+                    size="md"
+                    variant="solid"
+                  />
                 )}
               </div>
 
@@ -417,7 +503,8 @@ export const HskMockTestView: React.FC<HskMockTestViewProps> = ({
           </span>
           <button
             type="button"
-            onClick={handleSubmit}
+            data-testid="hsk-submit-btn"
+            onClick={handleRequestSubmit}
             className="min-h-[44px] px-6 py-2.5 rounded-xl bg-[#1D7A67] hover:bg-[#156252] dark:bg-[#10B981] dark:text-[#08241C] text-white text-sm font-bold shadow-xs cursor-pointer"
           >
             Nộp bài & Chấm điểm

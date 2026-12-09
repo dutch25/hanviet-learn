@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import HanziWriter from 'hanzi-writer';
+import HanziWriter, { type CharacterJson } from 'hanzi-writer';
 import {
   CheckCircle2,
   Eraser,
@@ -18,6 +18,78 @@ import { extractUniqueHanzi, speakChinese } from '../utils/speech';
 import { getVietnameseReading } from '../utils/vietnameseReading';
 import { BackBar } from './BackBar';
 import { SpeakButton } from './ToneText';
+
+const STROKE_CACHE_KEY = 'hanngu_stroke_cache_v1';
+const STROKE_CACHE_MAX = 60;
+const STROKE_FETCH_TIMEOUT_MS = 5000;
+
+interface StrokeCacheStore {
+  order: string[];
+  entries: Record<string, CharacterJson>;
+}
+
+function readStrokeCache(): StrokeCacheStore {
+  try {
+    if (typeof localStorage === 'undefined') return { order: [], entries: {} };
+    const raw = localStorage.getItem(STROKE_CACHE_KEY);
+    if (!raw) return { order: [], entries: {} };
+    const parsed = JSON.parse(raw) as Partial<StrokeCacheStore>;
+    if (
+      !parsed ||
+      !Array.isArray(parsed.order) ||
+      !parsed.entries ||
+      typeof parsed.entries !== 'object'
+    ) {
+      return { order: [], entries: {} };
+    }
+    const entries = parsed.entries as Record<string, CharacterJson>;
+    const order = parsed.order.filter((ch): ch is string => typeof ch === 'string' && ch in entries);
+    return { order, entries: { ...entries } };
+  } catch {
+    return { order: [], entries: {} };
+  }
+}
+
+function writeStrokeCache(store: StrokeCacheStore): void {
+  if (typeof localStorage === 'undefined') return;
+  const nextOrder = [...store.order];
+  const nextEntries: Record<string, CharacterJson> = { ...store.entries };
+
+  while (nextOrder.length > STROKE_CACHE_MAX) {
+    const oldest = nextOrder.shift();
+    if (oldest) delete nextEntries[oldest];
+  }
+
+  while (nextOrder.length > 0) {
+    try {
+      localStorage.setItem(
+        STROKE_CACHE_KEY,
+        JSON.stringify({ order: nextOrder, entries: nextEntries })
+      );
+      return;
+    } catch {
+      // Handle QuotaExceededError by evicting oldest cached stroke entry only (never touch hanngu_studio_progress_v1)
+      const evicted = nextOrder.shift();
+      if (evicted) delete nextEntries[evicted];
+    }
+  }
+}
+
+function getCachedStrokeData(char: string): CharacterJson | null {
+  const store = readStrokeCache();
+  if (!(char in store.entries)) return null;
+  const data = store.entries[char];
+  const nextOrder = [...store.order.filter((c) => c !== char), char];
+  writeStrokeCache({ order: nextOrder, entries: store.entries });
+  return data;
+}
+
+function setCachedStrokeData(char: string, data: CharacterJson): void {
+  const store = readStrokeCache();
+  const nextOrder = [...store.order.filter((c) => c !== char), char];
+  const nextEntries = { ...store.entries, [char]: data };
+  writeStrokeCache({ order: nextOrder, entries: nextEntries });
+}
 
 interface WritingStudioProps {
   initialChar: string;
@@ -66,14 +138,19 @@ export const WritingStudio: React.FC<WritingStudioProps> = ({
   const [prevInitialChar, setPrevInitialChar] = useState(initialChar);
   const [activeChar, setActiveChar] = useState<string>(initialChar || '好');
   const [customInput, setCustomInput] = useState<string>('');
+  const [customInputError, setCustomInputError] = useState<string | null>(null);
+  const [preferredMode, setPreferredMode] = useState<'animate' | 'quiz' | 'freehand'>('animate');
   const [mode, setMode] = useState<'animate' | 'quiz' | 'freehand'>('animate');
   const [showOutline, setShowOutline] = useState(true);
   const [writerError, setWriterError] = useState(false);
+  const [retryNonce, setRetryNonce] = useState(0);
 
   if (initialChar !== prevInitialChar) {
     setPrevInitialChar(initialChar);
     setActiveChar(initialChar || '好');
     setWriterError(false);
+    setMode(preferredMode);
+    setCustomInputError(null);
   }
 
   const [boardSize, setBoardSize] = useState<number>(() => {
@@ -104,7 +181,7 @@ export const WritingStudio: React.FC<WritingStudioProps> = ({
     return () => window.removeEventListener('resize', computeSize);
   }, []);
 
-  const writerResetKey = `${activeChar}|${mode}|${showOutline}|${theme}`;
+  const writerResetKey = `${activeChar}|${mode}|${showOutline}|${theme}|${retryNonce}`;
   const [quizStatus, setQuizStatus] = useState<{
     key: string;
     completed: boolean;
@@ -138,20 +215,37 @@ export const WritingStudio: React.FC<WritingStudioProps> = ({
   const selectCharacter = (char: string) => {
     setActiveChar(char);
     setWriterError(false);
+    setMode(preferredMode);
+    setCustomInputError(null);
     setQuizStatus({
-      key: `${char}|${mode}|${showOutline}|${theme}`,
+      key: `${char}|${preferredMode}|${showOutline}|${theme}|${retryNonce}`,
       completed: false,
-      message: mode === 'quiz' ? DEFAULT_QUIZ_MSG : DEFAULT_ANIMATE_MSG,
+      message: preferredMode === 'quiz' ? DEFAULT_QUIZ_MSG : DEFAULT_ANIMATE_MSG,
     });
   };
 
   const selectMode = (nextMode: 'animate' | 'quiz' | 'freehand') => {
+    setPreferredMode(nextMode);
     setMode(nextMode);
     setWriterError(false);
     setQuizStatus({
-      key: `${activeChar}|${nextMode}|${showOutline}|${theme}`,
+      key: `${activeChar}|${nextMode}|${showOutline}|${theme}|${retryNonce}`,
       completed: false,
       message: nextMode === 'quiz' ? DEFAULT_QUIZ_MSG : DEFAULT_ANIMATE_MSG,
+    });
+  };
+
+  const handleRetryLoad = () => {
+    const targetMode = preferredMode === 'freehand' ? 'animate' : preferredMode;
+    const nextNonce = retryNonce + 1;
+    setWriterError(false);
+    setPreferredMode(targetMode);
+    setMode(targetMode);
+    setRetryNonce(nextNonce);
+    setQuizStatus({
+      key: `${activeChar}|${targetMode}|${showOutline}|${theme}|${nextNonce}`,
+      completed: false,
+      message: targetMode === 'quiz' ? DEFAULT_QUIZ_MSG : DEFAULT_ANIMATE_MSG,
     });
   };
 
@@ -237,6 +331,8 @@ export const WritingStudio: React.FC<WritingStudioProps> = ({
     const container = writerContainerRef.current;
     if (!container) return;
 
+    let cancelled = false;
+    const activeControllers = new Set<AbortController>();
     container.innerHTML = '';
 
     const palette =
@@ -271,7 +367,43 @@ export const WritingStudio: React.FC<WritingStudioProps> = ({
         drawingWidth: Math.max(16, Math.round(boardSize * 0.078)),
         highlightColor: palette.highlightColor,
         showHintAfterMisses: 2,
+        charDataLoader: (char, onLoad, onError) => {
+          const cached = getCachedStrokeData(char);
+          if (cached) {
+            onLoad(cached);
+            return;
+          }
+
+          const controller = new AbortController();
+          activeControllers.add(controller);
+          const timeoutId = window.setTimeout(() => controller.abort(), STROKE_FETCH_TIMEOUT_MS);
+
+          fetch(
+            `https://cdn.jsdelivr.net/npm/hanzi-writer-data@2.0/${encodeURIComponent(char)}.json`,
+            { signal: controller.signal }
+          )
+            .then((res) => {
+              if (!res.ok) {
+                throw new Error(`HTTP ${res.status}`);
+              }
+              return res.json() as Promise<CharacterJson>;
+            })
+            .then((data) => {
+              if (cancelled) return;
+              setCachedStrokeData(char, data);
+              onLoad(data);
+            })
+            .catch((err) => {
+              if (cancelled) return;
+              onError(err);
+            })
+            .finally(() => {
+              window.clearTimeout(timeoutId);
+              activeControllers.delete(controller);
+            });
+        },
         onLoadCharDataError: () => {
+          if (cancelled) return;
           setWriterError(true);
           setMode('freehand');
         },
@@ -285,10 +417,20 @@ export const WritingStudio: React.FC<WritingStudioProps> = ({
         startQuizOnWriter(writer, activeChar, writerResetKey);
       }
     } catch {
-      // Fallback handled if SVG creation fails
+      queueMicrotask(() => {
+        if (!cancelled) {
+          setWriterError(true);
+          setMode('freehand');
+        }
+      });
     }
 
     return () => {
+      cancelled = true;
+      for (const controller of activeControllers) {
+        controller.abort();
+      }
+      activeControllers.clear();
       if (container) container.innerHTML = '';
       writerInstanceRef.current = null;
     };
@@ -342,8 +484,13 @@ export const WritingStudio: React.FC<WritingStudioProps> = ({
 
   const handleApplyCustom = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!/[\u4e00-\u9fff]/.test(customInput)) {
+      setCustomInputError('Vui lòng nhập ít nhất 1 chữ Hán (ví dụ: 好, 学, 汉)');
+      return;
+    }
     const chars = extractUniqueHanzi(customInput);
     if (chars.length > 0) {
+      setCustomInputError(null);
       selectCharacter(chars[0]);
       setCustomInput('');
     }
@@ -393,21 +540,38 @@ export const WritingStudio: React.FC<WritingStudioProps> = ({
         </div>
 
         {/* Custom Hanzi Input */}
-        <form onSubmit={handleApplyCustom} className="flex items-center gap-2 w-full sm:w-auto">
-          <input
-            type="text"
-            value={customInput}
-            onChange={(e) => setCustomInput(e.target.value)}
-            placeholder="Nhập chữ Hán bất kỳ (vd: 爱)"
-            className="flex-1 min-w-0 min-h-[44px] sm:w-52 px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#1C1A17] text-[#1C1B18] dark:text-[#F3EFE8] placeholder:text-[#8C8478] dark:placeholder:text-[#7E766B] border border-[#DCD2C0] dark:border-[#3A352E] text-base sm:text-sm focus:outline-none focus:border-[#C9372C] dark:focus:border-[#F87171]"
-          />
-          <button
-            type="submit"
-            className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#1C1B18] dark:bg-[#F3EFE8] hover:bg-[#C9372C] dark:hover:bg-[#F87171] text-white dark:text-[#1C1B18] dark:hover:text-white text-xs font-bold transition-colors cursor-pointer shrink-0"
-          >
-            Luyện chữ
-          </button>
-        </form>
+        <div className="w-full sm:w-auto space-y-1.5">
+          <form onSubmit={handleApplyCustom} className="flex items-center gap-2 w-full sm:w-auto">
+            <input
+              type="text"
+              data-testid="custom-hanzi-input"
+              value={customInput}
+              onChange={(e) => {
+                setCustomInput(e.target.value);
+                if (customInputError) setCustomInputError(null);
+              }}
+              placeholder="Nhập chữ Hán bất kỳ (vd: 爱)"
+              aria-invalid={customInputError ? 'true' : undefined}
+              className="flex-1 min-w-0 min-h-[44px] sm:w-52 px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#1C1A17] text-[#1C1B18] dark:text-[#F3EFE8] placeholder:text-[#6E675C] dark:placeholder:text-[#A8A095] border border-[#DCD2C0] dark:border-[#3A352E] text-base sm:text-sm focus:outline-none focus:border-[#C9372C] dark:focus:border-[#F87171]"
+            />
+            <button
+              type="submit"
+              data-testid="custom-hanzi-submit"
+              className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#1C1B18] dark:bg-[#F3EFE8] hover:bg-[#C9372C] dark:hover:bg-[#F87171] text-white dark:text-[#1C1B18] dark:hover:text-white text-xs font-bold transition-colors cursor-pointer shrink-0"
+            >
+              Luyện chữ
+            </button>
+          </form>
+          {customInputError && (
+            <p
+              role="alert"
+              data-testid="custom-hanzi-error"
+              className="text-xs font-semibold text-[#C9372C] dark:text-[#FCA5A5]"
+            >
+              {customInputError}
+            </p>
+          )}
+        </div>
       </div>
 
       <div className="grid lg:grid-cols-12 gap-6 items-start">
@@ -435,7 +599,7 @@ export const WritingStudio: React.FC<WritingStudioProps> = ({
                     </span>
                   )}
                   {charSummary.hanViet && (
-                    <span className="text-[11px] font-bold uppercase text-[#8C8478] dark:text-[#A39B8F]">
+                    <span className="text-[11px] font-bold uppercase text-[#6E675C] dark:text-[#A8A095]">
                       {charSummary.hanViet}
                     </span>
                   )}
@@ -556,6 +720,16 @@ export const WritingStudio: React.FC<WritingStudioProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-2.5">
+            {writerError && (
+              <button
+                type="button"
+                data-testid="writing-retry-btn"
+                onClick={handleRetryLoad}
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2.5 rounded-xl bg-[#C9372C] dark:bg-[#DC4B40] hover:bg-[#A62920] dark:hover:bg-[#E05C52] text-white text-xs font-bold shadow-xs cursor-pointer transition-colors"
+              >
+                <RefreshCw className="w-3.5 h-3.5 shrink-0" /> Thử tải lại nét mẫu
+              </button>
+            )}
             {mode === 'freehand' ? (
               <>
                 <button
@@ -660,7 +834,7 @@ export const WritingStudio: React.FC<WritingStudioProps> = ({
             </h3>
             {PRESET_GROUPS.map((group) => (
               <div key={group.label} className="space-y-2">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-[#8C8478] dark:text-[#B8B0A4]">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#6E675C] dark:text-[#A8A095]">
                   {group.label}
                 </div>
                 <div className="flex flex-wrap gap-2">

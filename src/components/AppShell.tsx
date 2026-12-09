@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import {
   BookMarked,
@@ -22,20 +22,9 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
-import type { NavTab, UserPreferences } from '../types/learning';
+import type { NavTab } from '../types/learning';
+import type { AppShellProps } from '../types/navigation';
 import { checkAndApplyOtaUpdate } from '../utils/otaUpdater';
-
-interface AppShellProps {
-  activeTab: NavTab;
-  onTabChange: (tab: NavTab) => void;
-  xp: number;
-  streakDays: number;
-  masteredCount: number;
-  totalVocab: number;
-  preferences: UserPreferences;
-  onUpdatePreferences: (patch: Partial<UserPreferences>) => void;
-  children: React.ReactNode;
-}
 
 interface NavItemDef {
   id: NavTab;
@@ -43,6 +32,8 @@ interface NavItemDef {
   sub: string;
   icon: React.ComponentType<{ className?: string }>;
 }
+
+const PINNED_BOTTOM_TABS: NavTab[] = ['dashboard', 'lessons', 'reading', 'practice'];
 
 const NAV_GROUPS: { title: string; items: NavItemDef[] }[] = [
   {
@@ -81,12 +72,38 @@ export const AppShell: React.FC<AppShellProps> = ({
   totalVocab,
   preferences,
   onUpdatePreferences,
+  onOpenQuickLookup,
   children,
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [otaStatus, setOtaStatus] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMobileMenuOpen(false);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [mobileMenuOpen]);
+
   const handleOtaUpdate = async () => {
+    if (!Capacitor.isNativePlatform()) {
+      setOtaStatus('Bản web luôn mới nhất ✓');
+      window.setTimeout(() => setOtaStatus(null), 3000);
+      return;
+    }
+
     setOtaStatus('Đang kiểm tra...');
     const result = await checkAndApplyOtaUpdate();
     if (result === 'latest') {
@@ -111,6 +128,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
   const isDark = preferences.theme === 'dark';
   const isNativePlatform = Capacitor.isNativePlatform();
+  const isSecondaryTab = !PINNED_BOTTOM_TABS.includes(activeTab);
 
   const sidebarContent = (
     <div className="flex flex-col h-full">
@@ -124,7 +142,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             <h1 className="font-bold text-base tracking-tight text-[#1C1B18] dark:text-[#F3EFE8] leading-tight">
               HánNgữ Studio
             </h1>
-            <p className="text-xs text-[#6B655D] dark:text-[#B8B0A4] font-hanzi-sans mt-0.5">
+            <p className="text-xs text-[#6E675C] dark:text-[#A8A095] font-hanzi-sans mt-0.5">
               汉语工坊 · Học trực quan
             </p>
           </div>
@@ -132,10 +150,10 @@ export const AppShell: React.FC<AppShellProps> = ({
       </div>
 
       {/* Grouped Navigation */}
-      <nav className="flex-1 px-3 py-4 space-y-4 overflow-y-auto" aria-label="Menu chính">
+      <nav className="flex-1 px-3 py-4 space-y-4 overflow-y-auto overscroll-contain" aria-label="Menu chính">
         {NAV_GROUPS.map((group) => (
           <div key={group.title} className="space-y-1">
-            <div className="px-3.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-[#7A7368] dark:text-[#9D9589]">
+            <div className="px-3.5 pb-1 text-[11px] font-bold uppercase tracking-wider text-[#6E675C] dark:text-[#A8A095]">
               {group.title}
             </div>
             {group.items.map((item) => {
@@ -157,14 +175,14 @@ export const AppShell: React.FC<AppShellProps> = ({
                 >
                   <Icon
                     className={`w-4.5 h-4.5 shrink-0 ${
-                      active ? 'text-white' : 'text-[#7A7368] dark:text-[#B8B0A4]'
+                      active ? 'text-white' : 'text-[#6E675C] dark:text-[#A8A095]'
                     }`}
                   />
                   <div className="min-w-0">
                     <div className="text-sm font-semibold truncate">{item.label}</div>
                     <div
                       className={`text-[11px] truncate ${
-                        active ? 'text-white/85' : 'text-[#847C70] dark:text-[#9D9589]'
+                        active ? 'text-white/90' : 'text-[#6E675C] dark:text-[#A8A095]'
                       }`}
                     >
                       {item.sub}
@@ -177,24 +195,50 @@ export const AppShell: React.FC<AppShellProps> = ({
         ))}
       </nav>
 
-      {/* Bottom Mini Progress */}
-      <div className="p-4 border-t border-[#EAE3D5] dark:border-[#342F29] bg-[#F7F2E9]/70 dark:bg-[#181512]">
-        <div className="flex items-center justify-between text-xs mb-1.5">
-          <span className="font-semibold text-[#3A3731] dark:text-[#E5DFD5]">Từ vựng đã thuộc</span>
-          <span className="font-mono font-semibold text-[#C9372C] dark:text-[#F87171]">
-            {masteredCount}/{totalVocab}
+      {/* Sidebar Preferences + Mini Progress */}
+      <div className="p-4 border-t border-[#EAE3D5] dark:border-[#342F29] bg-[#F7F2E9]/70 dark:bg-[#181512] space-y-3">
+        {/* UX-04: Hán-Việt Toggle in Sidebar/Drawer Preferences */}
+        <button
+          type="button"
+          data-testid="hanviet-toggle"
+          aria-pressed={preferences.showHanViet}
+          onClick={() => onUpdatePreferences({ showHanViet: !preferences.showHanViet })}
+          className="w-full min-h-[44px] px-3 py-2 rounded-xl bg-white dark:bg-[#1C1A17] border border-[#E5DDD0] dark:border-[#342F29] hover:border-[#C9372C]/50 flex items-center justify-between gap-2 text-xs font-semibold text-[#1C1B18] dark:text-[#F3EFE8] cursor-pointer transition-colors"
+        >
+          <span className="inline-flex items-center gap-2 min-w-0">
+            <BookMarked className="w-4 h-4 text-[#C9372C] dark:text-[#F87171] shrink-0" />
+            <span className="truncate">Hiển thị âm Hán-Việt</span>
           </span>
+          <span
+            className={`px-2 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${
+              preferences.showHanViet
+                ? 'bg-[#1D7A67]/15 text-[#1D7A67] dark:bg-[#34D399]/20 dark:text-[#34D399]'
+                : 'bg-[#F4EFE6] text-[#6E675C] dark:bg-[#26221D] dark:text-[#A8A095]'
+            }`}
+          >
+            {preferences.showHanViet ? 'Bật' : 'Tắt'}
+          </span>
+        </button>
+
+        <div>
+          <div className="flex items-center justify-between text-xs mb-1.5">
+            <span className="font-semibold text-[#3A3731] dark:text-[#E5DFD5]">Từ vựng đã thuộc</span>
+            <span className="font-mono font-semibold text-[#C9372C] dark:text-[#F87171]">
+              {masteredCount}/{totalVocab}
+            </span>
+          </div>
+          <div className="w-full h-2 rounded-full bg-[#E6DEC8] dark:bg-[#2E2923] overflow-hidden">
+            <div
+              className="h-full bg-gradient-to-r from-[#C9372C] to-[#D97706] dark:from-[#F87171] dark:to-[#FBBF24] rounded-full transition-all duration-500"
+              style={{ width: `${Math.min(100, Math.round((masteredCount / Math.max(1, totalVocab)) * 100))}%` }}
+            />
+          </div>
+          <p className="text-[11px] text-[#6E675C] dark:text-[#A8A095] mt-2">
+            Tiến độ tự động lưu trên thiết bị của bạn.
+          </p>
         </div>
-        <div className="w-full h-2 rounded-full bg-[#E6DEC8] dark:bg-[#2E2923] overflow-hidden">
-          <div
-            className="h-full bg-gradient-to-r from-[#C9372C] to-[#D97706] dark:from-[#F87171] dark:to-[#FBBF24] rounded-full transition-all duration-500"
-            style={{ width: `${Math.min(100, Math.round((masteredCount / Math.max(1, totalVocab)) * 100))}%` }}
-          />
-        </div>
-        <p className="text-[11px] text-[#7A7368] dark:text-[#9D9589] mt-2">
-          Tiến độ tự động lưu trên thiết bị của bạn.
-        </p>
-        <div className={`mt-3 grid gap-2 ${isNativePlatform ? 'grid-cols-1' : 'grid-cols-2'}`}>
+
+        <div className={`grid gap-2 ${isNativePlatform ? 'grid-cols-1' : 'grid-cols-2'}`}>
           <button
             type="button"
             onClick={() => void handleOtaUpdate()}
@@ -202,7 +246,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             title="Kiểm tra và tải bản cập nhật OTA mới nhất"
           >
             <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${otaStatus === 'Đang kiểm tra...' ? 'animate-spin' : ''}`} />
-            <span>{otaStatus ?? 'Cập nhật'}</span>
+            <span className="truncate">Cập nhật</span>
           </button>
           {!isNativePlatform && (
             <a
@@ -215,6 +259,9 @@ export const AppShell: React.FC<AppShellProps> = ({
               <span>Tải .ipa</span>
             </a>
           )}
+        </div>
+        <div aria-live="polite" className="text-[11px] font-semibold text-[#1D7A67] dark:text-[#34D399] min-h-[16px]">
+          {otaStatus ?? ''}
         </div>
       </div>
     </div>
@@ -235,7 +282,12 @@ export const AppShell: React.FC<AppShellProps> = ({
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
+        <div
+          className="fixed inset-0 z-50 lg:hidden flex"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Menu điều hướng"
+        >
           <div
             className="fixed inset-0 bg-black/45 backdrop-blur-[1px]"
             onClick={() => setMobileMenuOpen(false)}
@@ -244,7 +296,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             <button
               type="button"
               onClick={() => setMobileMenuOpen(false)}
-              className="absolute top-[calc(0.75rem+env(safe-area-inset-top))] right-3 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[#5C574F] dark:text-[#B8B0A4] hover:bg-[#EFE8DC] dark:hover:bg-[#26221D] cursor-pointer"
+              className="absolute top-[calc(0.75rem+env(safe-area-inset-top))] right-3 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[#6E675C] dark:text-[#A8A095] hover:bg-[#EFE8DC] dark:hover:bg-[#26221D] cursor-pointer"
               aria-label="Đóng menu"
             >
               <X className="w-5 h-5" />
@@ -258,45 +310,55 @@ export const AppShell: React.FC<AppShellProps> = ({
       <div className="flex-1 flex flex-col lg:pl-72 min-w-0">
         {/* Top Utility Bar */}
         <header className="pt-[env(safe-area-inset-top)] bg-[#FBF9F5] dark:bg-[#141210] border-b border-[#EAE3D5] dark:border-[#342F29]">
-          <div className="max-w-6xl mx-auto px-4 sm:px-6 py-2 flex flex-col md:flex-row md:items-center md:justify-between gap-2">
-            {/* Mobile row 1 (dissolves on md+) */}
-            <div className="flex items-center justify-between gap-2 md:contents">
-              <div className="flex items-center gap-2 min-w-0 md:order-1">
+          <div className="max-w-6xl mx-auto px-3 sm:px-6 py-2 flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+            {/* Mobile Row 1 (dissolves on md+) */}
+            <div className="flex items-center justify-between gap-1.5 md:contents">
+              <div className="flex items-center gap-1.5 min-w-0 md:order-1">
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(true)}
-                  className="lg:hidden -ml-1.5 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[#3A3731] dark:text-[#E5DFD5] hover:bg-[#EFE8DC] dark:hover:bg-[#26221D] cursor-pointer"
+                  className="lg:hidden -ml-1 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[#3A3731] dark:text-[#E5DFD5] hover:bg-[#EFE8DC] dark:hover:bg-[#26221D] cursor-pointer shrink-0"
                   aria-label="Mở menu điều hướng"
                 >
                   <Menu className="w-5 h-5" />
                 </button>
-                <span className="md:hidden font-bold text-sm tracking-tight text-[#1C1B18] dark:text-[#F3EFE8] truncate">
+                <span className="md:hidden font-bold text-xs sm:text-sm tracking-tight text-[#1C1B18] dark:text-[#F3EFE8] truncate">
                   HánNgữ Studio
                 </span>
               </div>
 
-              {/* Streak & XP Pills */}
-              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 md:order-3">
+              {/* Quick Search + Streak & XP Pills */}
+              <div className="flex items-center gap-1 sm:gap-2 shrink-0 md:order-3">
+                <button
+                  type="button"
+                  onClick={() => onOpenQuickLookup?.()}
+                  aria-label="Tra cứu nhanh"
+                  title="Tra cứu nhanh từ vựng (Ctrl+K)"
+                  className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl bg-white dark:bg-[#1C1A17] border border-[#E5DDD0] dark:border-[#342F29] hover:border-[#C9372C]/50 dark:hover:border-[#F87171]/50 text-[#3A3731] dark:text-[#E5DFD5] transition-colors cursor-pointer shrink-0"
+                >
+                  <Search className="w-4 h-4" />
+                </button>
+
                 <div
-                  className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-[#FFF4E5] dark:bg-[#2E2312] border border-[#F3D2A2] dark:border-[#6B501B] text-[#B45309] dark:text-[#FBBF24] text-xs font-bold"
+                  className="inline-flex items-center gap-1 px-2 sm:px-3 py-1.5 rounded-full bg-[#FFF4E5] dark:bg-[#2E2312] border border-[#F3D2A2] dark:border-[#6B501B] text-[#B45309] dark:text-[#FBBF24] text-[11px] sm:text-xs font-bold whitespace-nowrap"
                   title="Chuỗi ngày học liên tiếp"
                 >
-                  <Flame className="w-3.5 h-3.5 fill-[#EA580C] text-[#EA580C] dark:fill-[#FB923C] dark:text-[#FB923C]" />
+                  <Flame className="w-3.5 h-3.5 shrink-0 fill-[#EA580C] text-[#EA580C] dark:fill-[#FB923C] dark:text-[#FB923C]" />
                   <span>{streakDays} ngày</span>
                 </div>
                 <div
-                  className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-[#FDECEC] dark:bg-[#331817] border border-[#F5C2BE] dark:border-[#6E2823] text-[#C9372C] dark:text-[#FCA5A5] text-xs font-bold font-mono"
+                  className="inline-flex items-center gap-1 px-2 sm:px-3 py-1.5 rounded-full bg-[#FDECEC] dark:bg-[#331817] border border-[#F5C2BE] dark:border-[#6E2823] text-[#C9372C] dark:text-[#FCA5A5] text-[11px] sm:text-xs font-bold font-mono whitespace-nowrap"
                   title="Điểm kinh nghiệm tích lũy"
                 >
-                  <Sparkles className="w-3.5 h-3.5" />
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
                   <span>{xp} XP</span>
                 </div>
               </div>
             </div>
 
-            {/* Quick Study Controls: single tidy row of 4 labeled 44px controls on mobile without clipping at 320px */}
-            <div className="flex items-center gap-1 sm:gap-1.5 md:order-2 min-w-0">
-              <span className="hidden xl:inline text-xs font-medium text-[#6B655D] dark:text-[#B8B0A4] shrink-0 mr-1">
+            {/* Header Row 2 (<md: grid-cols-4 guaranteeing zero overflow at 320px; md+: flex row) */}
+            <div className="grid grid-cols-4 gap-1 md:flex md:items-center md:gap-1.5 md:order-2 min-w-0">
+              <span className="hidden xl:inline text-xs font-medium text-[#6E675C] dark:text-[#A8A095] shrink-0 mr-1">
                 Tùy chỉnh:
               </span>
 
@@ -305,15 +367,15 @@ export const AppShell: React.FC<AppShellProps> = ({
                 onClick={() => onUpdatePreferences({ showPinyin: !preferences.showPinyin })}
                 aria-pressed={preferences.showPinyin}
                 aria-label="Bật hoặc tắt phiên âm Pinyin"
-                className={`flex-1 min-w-fit md:flex-none min-h-[44px] inline-flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+                className={`min-w-0 w-full md:w-auto min-h-[44px] inline-flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap overflow-hidden ${
                   preferences.showPinyin
                     ? 'bg-[#1D7A67]/10 dark:bg-[#34D399]/15 text-[#1D7A67] dark:text-[#34D399] border-[#1D7A67]/30 dark:border-[#34D399]/35'
-                    : 'bg-white dark:bg-[#1C1A17] text-[#6B655D] dark:text-[#B8B0A4] border-[#E5DDD0] dark:border-[#342F29] hover:bg-[#F4EFE6] dark:hover:bg-[#26221D]'
+                    : 'bg-white dark:bg-[#1C1A17] text-[#6E675C] dark:text-[#A8A095] border-[#E5DDD0] dark:border-[#342F29] hover:bg-[#F4EFE6] dark:hover:bg-[#26221D]'
                 }`}
                 title="Bật/tắt phiên âm Pinyin"
               >
                 <Languages className="w-3.5 h-3.5 shrink-0" />
-                <span>Pinyin</span>
+                <span className="truncate">Pinyin</span>
               </button>
 
               <button
@@ -321,15 +383,15 @@ export const AppShell: React.FC<AppShellProps> = ({
                 onClick={() => onUpdatePreferences({ toneColors: !preferences.toneColors })}
                 aria-pressed={preferences.toneColors}
                 aria-label="Bật hoặc tắt màu thanh điệu"
-                className={`flex-1 min-w-fit md:flex-none min-h-[44px] inline-flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+                className={`min-w-0 w-full md:w-auto min-h-[44px] inline-flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap overflow-hidden ${
                   preferences.toneColors
                     ? 'bg-[#C9372C]/10 dark:bg-[#F87171]/15 text-[#C9372C] dark:text-[#F87171] border-[#C9372C]/30 dark:border-[#F87171]/35'
-                    : 'bg-white dark:bg-[#1C1A17] text-[#6B655D] dark:text-[#B8B0A4] border-[#E5DDD0] dark:border-[#342F29] hover:bg-[#F4EFE6] dark:hover:bg-[#26221D]'
+                    : 'bg-white dark:bg-[#1C1A17] text-[#6E675C] dark:text-[#A8A095] border-[#E5DDD0] dark:border-[#342F29] hover:bg-[#F4EFE6] dark:hover:bg-[#26221D]'
                 }`}
                 title="Tô màu chữ theo 4 thanh điệu"
               >
                 <Palette className="w-3.5 h-3.5 shrink-0" />
-                <span className="md:hidden">Màu thanh</span>
+                <span className="md:hidden truncate">Màu thanh</span>
                 <span className="hidden md:inline">Màu thanh điệu</span>
               </button>
 
@@ -337,12 +399,12 @@ export const AppShell: React.FC<AppShellProps> = ({
                 type="button"
                 onClick={cycleSpeechRate}
                 aria-label={`Đổi tốc độ đọc phát âm, hiện tại ${rateLabel}`}
-                className="flex-1 min-w-fit md:flex-none min-h-[44px] inline-flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-semibold bg-white dark:bg-[#1C1A17] text-[#3A3731] dark:text-[#E5DFD5] border border-[#E5DDD0] dark:border-[#342F29] hover:border-[#C9372C]/40 dark:hover:border-[#F87171]/45 transition-colors cursor-pointer whitespace-nowrap"
+                className="min-w-0 w-full md:w-auto min-h-[44px] inline-flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-semibold bg-white dark:bg-[#1C1A17] text-[#3A3731] dark:text-[#E5DFD5] border border-[#E5DDD0] dark:border-[#342F29] hover:border-[#C9372C]/40 dark:hover:border-[#F87171]/45 transition-colors cursor-pointer whitespace-nowrap overflow-hidden"
                 title="Đổi tốc độ đọc phát âm"
               >
                 <Gauge className="w-3.5 h-3.5 shrink-0 text-[#C4871D] dark:text-[#FBBF24]" />
-                <span className="sm:hidden">{rateShortLabel}</span>
-                <span className="hidden sm:inline">{rateLabel}</span>
+                <span className="sm:hidden truncate">{rateShortLabel}</span>
+                <span className="hidden sm:inline truncate">{rateLabel}</span>
               </button>
 
               <button
@@ -351,7 +413,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 aria-label="Chuyển đổi chế độ sáng/tối"
                 aria-pressed={isDark}
                 onClick={() => onUpdatePreferences({ theme: isDark ? 'light' : 'dark' })}
-                className={`flex-1 min-w-fit md:flex-none min-h-[44px] inline-flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+                className={`min-w-0 w-full md:w-auto min-h-[44px] inline-flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap overflow-hidden ${
                   isDark
                     ? 'bg-[#26221D] text-[#FBBF24] border-[#4A4033] hover:border-[#FBBF24]/50'
                     : 'bg-white text-[#3A3731] border-[#E5DDD0] hover:bg-[#F4EFE6] hover:border-[#C9372C]/40'
@@ -359,8 +421,24 @@ export const AppShell: React.FC<AppShellProps> = ({
                 title={isDark ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối'}
               >
                 {isDark ? <Sun className="w-3.5 h-3.5 shrink-0" /> : <Moon className="w-3.5 h-3.5 shrink-0 text-[#5C574F]" />}
-                <span className="md:hidden">{isDark ? 'Sáng' : 'Tối'}</span>
+                <span className="md:hidden truncate">{isDark ? 'Sáng' : 'Tối'}</span>
                 <span className="hidden md:inline">{isDark ? 'Chế độ sáng' : 'Chế độ tối'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onUpdatePreferences({ showHanViet: !preferences.showHanViet })}
+                aria-pressed={preferences.showHanViet}
+                aria-label="Bật hoặc tắt âm Hán-Việt"
+                className={`hidden xl:inline-flex min-h-[44px] items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
+                  preferences.showHanViet
+                    ? 'bg-[#C4871D]/12 dark:bg-[#FBBF24]/15 text-[#9A630E] dark:text-[#FBBF24] border-[#C4871D]/30 dark:border-[#FBBF24]/35'
+                    : 'bg-white dark:bg-[#1C1A17] text-[#6E675C] dark:text-[#A8A095] border-[#E5DDD0] dark:border-[#342F29] hover:bg-[#F4EFE6] dark:hover:bg-[#26221D]'
+                }`}
+                title="Bật/tắt hiển thị âm Hán-Việt"
+              >
+                <BookMarked className="w-3.5 h-3.5 shrink-0" />
+                <span>Hán-Việt</span>
               </button>
             </div>
           </div>
@@ -395,7 +473,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                   className={`relative min-h-[44px] py-1.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors cursor-pointer ${
                     active
                       ? 'text-[#C9372C] dark:text-[#F87171]'
-                      : 'text-[#6B655D] dark:text-[#9D9589]'
+                      : 'text-[#6E675C] dark:text-[#A8A095]'
                   }`}
                 >
                   {active && (
@@ -409,8 +487,22 @@ export const AppShell: React.FC<AppShellProps> = ({
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="relative min-h-[44px] py-1.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold text-[#6B655D] dark:text-[#9D9589] cursor-pointer"
+              data-testid="bottom-menu-btn"
+              className={`relative min-h-[44px] py-1.5 flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+                isSecondaryTab
+                  ? 'text-[#C9372C] dark:text-[#F87171]'
+                  : 'text-[#6E675C] dark:text-[#A8A095]'
+              }`}
             >
+              {isSecondaryTab && (
+                <>
+                  <span className="absolute top-0 inset-x-4 h-0.5 rounded-full bg-[#C9372C] dark:bg-[#F87171]" />
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-1.5 right-4 w-1.5 h-1.5 rounded-full bg-[#C9372C] dark:bg-[#F87171]"
+                  />
+                </>
+              )}
               <Menu className="w-5 h-5" />
               <span>Menu</span>
             </button>

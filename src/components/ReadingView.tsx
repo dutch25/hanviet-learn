@@ -20,33 +20,18 @@ import { READING_PASSAGES } from '../data/readingData';
 import { VOCAB_BY_ID } from '../data/vocabData';
 import type {
   HskLevel,
-  LearningProgress,
   ReadingPassage,
   ReadingSentence,
   ReadingToken,
   ReadingViewMode,
-  UserPreferences,
 } from '../types/learning';
+import { playFeedbackSound } from '../utils/soundFeedback';
 import { extractUniqueHanzi, speakChinese, stopSpeaking } from '../utils/speech';
 import { getVietnameseReading } from '../utils/vietnameseReading';
-import type { BackBarAction, ReadingViewContext } from '../types/navigation';
+import type { ReadingViewProps } from '../types/navigation';
 import { BackBar } from './BackBar';
 import { SpeakButton, ToneHanzi, ToneLegendBar, TonePinyin } from './ToneText';
 import { ViewModeSwitcher } from './ViewModeSwitcher';
-
-interface ReadingViewProps {
-  selectedPassageId?: string | null;
-  onSelectPassage?: (passageId: string | null) => void;
-  progress: LearningProgress;
-  onToggleMasteredVocab: (vocabId: string) => void;
-  onMarkReadingCompleted: (readingId: string) => void;
-  onAddXp: (xp: number) => void;
-  onOpenWritingChar: (char: string) => void;
-  onUpdatePreferences: (patch: Partial<UserPreferences>) => void;
-  backAction?: BackBarAction;
-  preservedContext?: ReadingViewContext;
-  onContextChange?: (ctx: ReadingViewContext) => void;
-}
 
 interface SelectedTokenState {
   sentenceId: string;
@@ -63,9 +48,12 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
   onAddXp,
   onOpenWritingChar,
   onUpdatePreferences,
+  onTrackActivity,
+  onLogMistake,
   backAction,
   preservedContext,
   onContextChange,
+  restoreToken,
 }) => {
   const [levelFilter, setLevelFilter] = useState<'ALL' | HskLevel>(
     preservedContext?.levelFilter ?? 'ALL'
@@ -103,11 +91,42 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
     preservedContext?.quizAnswers ?? {}
   );
   const [awardedQuizIds, setAwardedQuizIds] = useState<Record<string, boolean>>({});
+  const [syncedRestoreToken, setSyncedRestoreToken] = useState(restoreToken);
   const onContextChangeRef = useRef(onContextChange);
+  const prevAudioRestoreTokenRef = useRef(restoreToken);
+
+  if (restoreToken !== undefined && restoreToken !== syncedRestoreToken) {
+    setSyncedRestoreToken(restoreToken);
+    setLevelFilter(preservedContext?.levelFilter ?? 'ALL');
+    if (controlledPassageId === undefined) {
+      setInternalPassageId(preservedContext?.selectedPassageId ?? null);
+    }
+    setPinyinOverride(preservedContext?.pinyinOverride ?? null);
+    setShowTranslation(preservedContext?.showTranslation ?? true);
+    setShowGrammarNotes(preservedContext?.showGrammarNotes ?? true);
+    setSelectedToken(preservedContext?.selectedToken ?? null);
+    setFlashcardIdx(preservedContext?.flashcardIdx ?? 0);
+    setQuizAnswers(preservedContext?.quizAnswers ?? {});
+    setPlayingSentenceIdx(null);
+  }
 
   useEffect(() => {
     onContextChangeRef.current = onContextChange;
   }, [onContextChange]);
+
+  useEffect(() => {
+    if (restoreToken === undefined || restoreToken === prevAudioRestoreTokenRef.current) {
+      return;
+    }
+    prevAudioRestoreTokenRef.current = restoreToken;
+    playbackStoppedRef.current = true;
+    playbackSessionRef.current += 1;
+    if (audioTimerRef.current !== null) {
+      window.clearTimeout(audioTimerRef.current);
+      audioTimerRef.current = null;
+    }
+    stopSpeaking();
+  }, [restoreToken]);
 
   useEffect(() => {
     onContextChangeRef.current?.({
@@ -230,12 +249,31 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
     setSelectedToken({ sentenceId, tokenIndex, token });
   };
 
-  const handleAnswerQuiz = (questionId: string, optionIdx: number, correctIndex: number) => {
+  const handleAnswerQuiz = (
+    questionId: string,
+    optionIdx: number,
+    correctIndex: number,
+    prompt: string,
+    correctAnswer: string,
+  ) => {
     if (quizAnswers[questionId] !== undefined) return;
+    const isCorrect = optionIdx === correctIndex;
     setQuizAnswers((prev) => ({ ...prev, [questionId]: optionIdx }));
-    if (optionIdx === correctIndex && !awardedQuizIds[questionId]) {
-      setAwardedQuizIds((prev) => ({ ...prev, [questionId]: true }));
-      onAddXp(15);
+    playFeedbackSound(isCorrect ? 'correct' : 'wrong');
+    if (isCorrect) {
+      if (!awardedQuizIds[questionId]) {
+        setAwardedQuizIds((prev) => ({ ...prev, [questionId]: true }));
+        onAddXp(15);
+        onTrackActivity?.('quiz_correct', 1);
+      }
+    } else {
+      onLogMistake?.({
+        kind: 'quiz',
+        key: questionId,
+        hanzi: selectedPassage?.chineseTitle,
+        prompt,
+        correctAnswer,
+      });
     }
   };
 
@@ -273,7 +311,7 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
               Đã đọc: {completedCount}/{READING_PASSAGES.length} bài
             </span>
 
-            <div className="inline-flex p-1 rounded-xl bg-[#EFE9DD] dark:bg-[#26221D] border border-[#E2D9C8] dark:border-[#342F29]">
+            <div className="grid grid-cols-2 sm:inline-flex gap-1 p-1 rounded-xl bg-[#EFE9DD] dark:bg-[#26221D] border border-[#E2D9C8] dark:border-[#342F29] w-full sm:w-auto">
               {(['ALL', 'HSK 1', 'HSK 2', 'HSK 3'] as const).map((lvl) => (
                 <button
                   key={lvl}
@@ -426,6 +464,11 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
               {tokenState.token.pinyin && (
                 <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#E6F4F1] dark:bg-[#132E27] border border-[#B4DFD5] dark:border-[#245E4F] text-[#146353] dark:text-[#6EE7B7]">
                   Đọc: {getVietnameseReading(tokenState.token.pinyin, inlineVocab?.id)}
+                </span>
+              )}
+              {progress.preferences.showHanViet && (tokenState.token.hanViet || inlineVocab?.hanViet) && (
+                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#F4EFE6] dark:bg-[#1C1A17] border border-[#E5DDD0] dark:border-[#342F29] text-[#5C574F] dark:text-[#D5CEC3]">
+                  Hán-Việt: {tokenState.token.hanViet || inlineVocab?.hanViet}
                 </span>
               )}
               {inlineVocab && (
@@ -969,6 +1012,11 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
                     Đọc: {getVietnameseReading(selectedToken.token.pinyin, inspectedVocab?.id)}
                   </span>
                 )}
+                {progress.preferences.showHanViet && (selectedToken.token.hanViet || inspectedVocab?.hanViet) && (
+                  <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-[#F4EFE6] dark:bg-[#26221D] border border-[#E5DDD0] dark:border-[#342F29] text-[#5C574F] dark:text-[#D5CEC3]">
+                    Hán-Việt: {selectedToken.token.hanViet || inspectedVocab?.hanViet}
+                  </span>
+                )}
 
                 {inspectedVocab ? (
                   <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-[#F4EFE6] dark:bg-[#26221D] text-[#5C574F] dark:text-[#B8B0A4]">
@@ -1139,7 +1187,15 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
                         key={optIdx}
                         type="button"
                         disabled={isAnswered}
-                        onClick={() => handleAnswerQuiz(q.id, optIdx, q.correctIndex)}
+                        onClick={() =>
+                          handleAnswerQuiz(
+                            q.id,
+                            optIdx,
+                            q.correctIndex,
+                            q.prompt,
+                            q.options[q.correctIndex] ?? '',
+                          )
+                        }
                         className={`w-full min-h-[44px] text-left px-3.5 py-2.5 rounded-xl border text-xs transition-colors ${optionStyle} ${
                           isAnswered ? 'cursor-default' : 'cursor-pointer'
                         }`}

@@ -1,4 +1,13 @@
-import type { HskLevel, NavTab, ReadingToken } from './learning';
+import type { ReactNode } from 'react';
+import type {
+  HskLevel,
+  LearningProgress,
+  MistakeInput,
+  NavTab,
+  QuestMetric,
+  ReadingToken,
+  UserPreferences,
+} from './learning';
 
 export interface BackBarAction {
   label: string;       // Ví dụ: "Quay lại Bài 1 · Từ vựng" hoặc "Danh sách bài học"
@@ -62,7 +71,7 @@ export interface PinyinViewContext {
 }
 
 export interface PracticeViewContext {
-  mode: 'flashcards' | 'listening' | 'tonePairs' | 'dictation' | 'sentences';
+  mode: 'flashcards' | 'listening' | 'tonePairs' | 'dictation' | 'sentences' | 'cloze' | 'mistakes';
   levelFilter: 'ALL' | HskLevel;
   queueFilter: 'due' | 'all';
   cardIndex: number;
@@ -94,4 +103,78 @@ export interface PreservedViewProps<TContext> {
   backAction?: BackBarAction;
   preservedContext?: TContext;
   onContextChange?: (ctx: TContext) => void;
+  restoreToken?: number;
+}
+
+export interface AppShellProps {
+  activeTab: NavTab;
+  onTabChange: (tab: NavTab) => void;
+  xp: number;
+  streakDays: number;
+  masteredCount: number;
+  totalVocab: number;
+  preferences: UserPreferences;
+  onUpdatePreferences: (patch: Partial<UserPreferences>) => void;
+  onOpenQuickLookup?: () => void;
+  children: ReactNode;
+}
+
+export interface LessonsViewProps extends PreservedViewProps<LessonsViewContext> {
+  selectedLessonId: string | null;
+  onSelectLesson: (lessonId: string | null) => void;
+  progress: LearningProgress;
+  onToggleMasteredVocab: (vocabId: string) => void;
+  onMarkLessonCompleted: (lessonId: string) => void;
+  onAddXp: (xp: number) => void;
+  onOpenWritingChar: (char: string) => void;
+  onUpdatePreferences?: (patch: Partial<UserPreferences>) => void;
+  onTrackActivity?: (metric: QuestMetric, delta?: number) => void;
+  onLogMistake?: (entry: MistakeInput) => void;
+}
+
+export interface ReadingViewProps extends PreservedViewProps<ReadingViewContext> {
+  selectedPassageId?: string | null;
+  onSelectPassage?: (passageId: string | null) => void;
+  progress: LearningProgress;
+  onToggleMasteredVocab: (vocabId: string) => void;
+  onMarkReadingCompleted: (readingId: string) => void;
+  onAddXp: (xp: number) => void;
+  onOpenWritingChar: (char: string) => void;
+  onUpdatePreferences: (patch: Partial<UserPreferences>) => void;
+  onTrackActivity?: (metric: QuestMetric, delta?: number) => void;
+  onLogMistake?: (entry: MistakeInput) => void;
+}
+
+export interface PinyinToneLabProps extends PreservedViewProps<PinyinViewContext> {
+  speechRate: number;
+  onTrackActivity?: (metric: QuestMetric, delta?: number) => void;
+  onLogMistake?: (entry: MistakeInput) => void;
+}
+
+export interface DictionaryViewProps extends PreservedViewProps<DictionaryViewContext> {
+  progress: LearningProgress;
+  onToggleMasteredVocab: (vocabId: string) => void;
+  onToggleSavedVocab: (vocabId: string) => void;
+  onOpenWritingChar: (char: string) => void;
+  onOpenLesson: (lessonId: string) => void;
+  onUpdatePreferences?: (patch: Partial<UserPreferences>) => void;
+  onTrackActivity?: (metric: QuestMetric, delta?: number) => void;
+}
+
+export interface PracticeArenaProps extends PreservedViewProps<PracticeViewContext> {
+  progress: LearningProgress;
+  onReviewSrsCard: (vocabId: string, rating: 'again' | 'hard' | 'good' | 'easy') => void;
+  onAddXp: (xp: number) => void;
+  onOpenWritingChar: (char: string) => void;
+  onTrackActivity?: (metric: QuestMetric, delta?: number) => void;
+  onLogMistake?: (entry: MistakeInput) => void;
+  onClearMistake?: (id: string) => void;
+  onClearAllMistakes?: () => void;
+}
+
+export interface HskMockTestViewProps {
+  progress: LearningProgress;
+  onRecordHskScore: (level: HskLevel, percentScore: number) => void;
+  backAction?: BackBarAction;
+  onLogMistake?: (entry: MistakeInput) => void;
 }

@@ -11,20 +11,17 @@ import {
 import { CHARACTER_FORMATION_TYPES, RADICALS_DATA, STROKE_ORDER_RULES } from '../data/radicalsData';
 import { VOCAB_DATA } from '../data/vocabData';
 import type { RadicalItem, ReadingViewMode, UserPreferences, VocabItem } from '../types/learning';
-import type { BackBarAction, RadicalsViewContext } from '../types/navigation';
+import type { PreservedViewProps, RadicalsViewContext } from '../types/navigation';
 import { extractUniqueHanzi, speakChinese } from '../utils/speech';
 import { BackBar } from './BackBar';
 import { SpeakButton } from './ToneText';
 import { ViewModeSwitcher } from './ViewModeSwitcher';
 
-interface RadicalsViewProps {
+interface RadicalsViewProps extends PreservedViewProps<RadicalsViewContext> {
   speechRate: number;
   onOpenWritingChar: (char: string) => void;
   readingViewMode?: ReadingViewMode;
   onUpdatePreferences?: (patch: Partial<UserPreferences>) => void;
-  backAction?: BackBarAction;
-  preservedContext?: RadicalsViewContext;
-  onContextChange?: (ctx: RadicalsViewContext) => void;
 }
 
 const CATEGORIES = ['Tất cả', 'Con người', 'Tự nhiên', 'Đời sống', 'Hành động'] as const;
@@ -422,7 +419,9 @@ export const RadicalsView: React.FC<RadicalsViewProps> = ({
   backAction,
   preservedContext,
   onContextChange,
+  restoreToken,
 }) => {
+  const [prevRestoreToken, setPrevRestoreToken] = useState(restoreToken);
   const [selectedCategory, setSelectedCategory] = useState<(typeof CATEGORIES)[number]>(
     preservedContext?.selectedCategory ?? 'Tất cả'
   );
@@ -434,6 +433,17 @@ export const RadicalsView: React.FC<RadicalsViewProps> = ({
     preservedContext?.activeSection ?? 'radicals'
   );
   const [localViewMode, setLocalViewMode] = useState<ReadingViewMode>('list');
+
+  if (restoreToken !== prevRestoreToken) {
+    setPrevRestoreToken(restoreToken);
+    if (preservedContext) {
+      setSelectedCategory(preservedContext.selectedCategory);
+      setSelectedRadical(
+        RADICALS_DATA.find((r) => r.id === preservedContext.selectedRadicalId) ?? RADICALS_DATA[0]
+      );
+      setActiveSection(preservedContext.activeSection);
+    }
+  }
 
   const listTopRef = useRef<HTMLDivElement>(null);
   const detailPanelRef = useRef<HTMLDivElement>(null);
@@ -509,7 +519,7 @@ export const RadicalsView: React.FC<RadicalsViewProps> = ({
           </p>
         </div>
 
-        <div className="inline-flex p-1 rounded-xl bg-[#EFE9DD] dark:bg-[#26221D] border border-[#E2D9C8] dark:border-[#342F29] self-start">
+        <div className="inline-flex flex-wrap gap-1 p-1 rounded-xl bg-[#EFE9DD] dark:bg-[#26221D] border border-[#E2D9C8] dark:border-[#342F29] self-start max-w-full">
           <button
             type="button"
             onClick={() => setActiveSection('radicals')}

@@ -5,8 +5,10 @@ import {
   BookOpen,
   BookOpenText,
   CheckCircle2,
+  ClipboardCopy,
   Compass,
   Download,
+  FileJson,
   Layers,
   PenTool,
   Sparkles,
@@ -16,12 +18,29 @@ import {
 } from 'lucide-react';
 import { LESSONS_DATA } from '../data/lessonsData';
 import { VOCAB_DATA } from '../data/vocabData';
-import type { LearningProgress, NavTab } from '../types/learning';
+import type {
+  HskLevel,
+  LearningProgress,
+  NavTab,
+  QuestProgressItem,
+  QuestScope,
+} from '../types/learning';
+import {
+  buildQuestProgressItems,
+  generateDailyQuests,
+  generateWeeklyQuests,
+  getLocalDateKey,
+  getLocalIsoWeekKey,
+} from '../utils/quests';
 import { getVietnameseReading } from '../utils/vietnameseReading';
+import { QuestBoard } from './QuestBoard';
 import { SpeakButton, ToneHanzi, ToneLegendBar, TonePinyin } from './ToneText';
 
 interface DashboardViewProps {
   progress: LearningProgress;
+  dailyQuests?: QuestProgressItem[];
+  weeklyQuests?: QuestProgressItem[];
+  onClaimQuest?: (scope: QuestScope, questId: string) => void;
   onNavigate: (tab: NavTab) => void;
   onOpenLesson: (lessonId: string) => void;
   onOpenWritingChar: (char: string) => void;
@@ -31,9 +50,22 @@ interface DashboardViewProps {
 }
 
 const DAILY_GOAL_OPTIONS = [50, 100, 150] as const;
+const HSK_LEVELS: HskLevel[] = ['HSK 1', 'HSK 2', 'HSK 3'];
+
+function hashDateKey(dateKey: string): number {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < dateKey.length; i += 1) {
+    hash ^= dateKey.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
+}
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   progress,
+  dailyQuests,
+  weeklyQuests,
+  onClaimQuest,
   onNavigate,
   onOpenLesson,
   onOpenWritingChar,
@@ -43,28 +75,80 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 }) => {
   const [localGoalXp, setLocalGoalXp] = useState<number | null>(null);
   const [backupMessage, setBackupMessage] = useState<string | null>(null);
+  const [showPasteRestore, setShowPasteRestore] = useState(false);
+  const [pasteJson, setPasteJson] = useState('');
 
   const nextLesson = useMemo(() => {
     return LESSONS_DATA.find((l) => !progress.completedLessonIds.includes(l.id)) ?? LESSONS_DATA[0];
   }, [progress.completedLessonIds]);
 
-  const [sessionTimestamps] = useState(() => ({
-    dayOfMonth: new Date().getDate(),
+  const [previewLevel, setPreviewLevel] = useState<HskLevel>(() => nextLesson?.level ?? 'HSK 1');
+
+  const [sessionSnapshot] = useState(() => ({
+    dateKey: getLocalDateKey(),
+    weekKey: getLocalIsoWeekKey(),
     nowMs: Date.now(),
   }));
 
   const wordOfDay = useMemo(() => {
-    const dayIndex = sessionTimestamps.dayOfMonth % VOCAB_DATA.length;
+    const dayIndex = hashDateKey(sessionSnapshot.dateKey) % Math.max(1, VOCAB_DATA.length);
     return VOCAB_DATA[dayIndex];
-  }, [sessionTimestamps.dayOfMonth]);
+  }, [sessionSnapshot.dateKey]);
+
+  const effectiveDailyQuests = useMemo(() => {
+    if (dailyQuests) return dailyQuests;
+    const period = progress.questState?.daily ?? {
+      periodKey: sessionSnapshot.dateKey,
+      counters: {},
+      claimedIds: [],
+    };
+    return buildQuestProgressItems(generateDailyQuests(period.periodKey), period);
+  }, [dailyQuests, progress.questState?.daily, sessionSnapshot.dateKey]);
+
+  const effectiveWeeklyQuests = useMemo(() => {
+    if (weeklyQuests) return weeklyQuests;
+    const period = progress.questState?.weekly ?? {
+      periodKey: sessionSnapshot.weekKey,
+      counters: {},
+      claimedIds: [],
+    };
+    return buildQuestProgressItems(generateWeeklyQuests(period.periodKey), period);
+  }, [weeklyQuests, progress.questState?.weekly, sessionSnapshot.weekKey]);
 
   const dueSrsCount = useMemo(() => {
     return VOCAB_DATA.filter((v) => {
       const state = progress.srs[v.id];
       if (!state) return true;
-      return state.nextReviewAt <= sessionTimestamps.nowMs;
+      return state.nextReviewAt <= sessionSnapshot.nowMs;
     }).length;
-  }, [progress.srs, sessionTimestamps.nowMs]);
+  }, [progress.srs, sessionSnapshot.nowMs]);
+
+  const levelLessonStats = useMemo(() => {
+    return HSK_LEVELS.map((lvl) => {
+      const items = LESSONS_DATA.filter((l) => l.level === lvl);
+      const completed = items.filter((l) => progress.completedLessonIds.includes(l.id)).length;
+      return {
+        level: lvl,
+        total: items.length,
+        completed,
+      };
+    });
+  }, [progress.completedLessonIds]);
+
+  const previewLessonsForLevel = useMemo(() => {
+    return LESSONS_DATA.filter((l) => l.level === previewLevel);
+  }, [previewLevel]);
+
+  const featuredLessons = useMemo(() => {
+    const firstIncompleteIdx = previewLessonsForLevel.findIndex(
+      (l) => !progress.completedLessonIds.includes(l.id),
+    );
+    const startIdx =
+      firstIncompleteIdx > 0
+        ? Math.min(firstIncompleteIdx, Math.max(0, previewLessonsForLevel.length - 6))
+        : 0;
+    return previewLessonsForLevel.slice(startIdx, startIdx + 6);
+  }, [previewLessonsForLevel, progress.completedLessonIds]);
 
   const effectiveDailyGoalXp = Math.max(1, localGoalXp ?? progress.dailyGoalXp ?? 50);
   const dailyXp = Math.max(0, progress.dailyXp ?? 0);
@@ -76,6 +160,56 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       onSetDailyGoalXp(goal);
     } else {
       setLocalGoalXp(goal);
+    }
+  };
+
+  const handleCopyBackupJson = async () => {
+    if (!onExportProgress) return;
+    const json = onExportProgress();
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(json);
+        setBackupMessage('Đã sao chép JSON sao lưu vào bộ nhớ tạm!');
+        return;
+      }
+    } catch {
+      // Fallback below
+    }
+
+    try {
+      const textarea = document.createElement('textarea');
+      textarea.value = json;
+      textarea.setAttribute('readonly', 'true');
+      textarea.style.position = 'fixed';
+      textarea.style.left = '-9999px';
+      document.body.appendChild(textarea);
+      textarea.select();
+      const copied = document.execCommand('copy');
+      document.body.removeChild(textarea);
+      setBackupMessage(
+        copied
+          ? 'Đã sao chép JSON sao lưu vào bộ nhớ tạm!'
+          : 'Không thể tự động sao chép, vui lòng dùng nút Xuất dữ liệu.',
+      );
+    } catch {
+      setBackupMessage('Không thể sao chép trên trình duyệt này, vui lòng dùng Xuất dữ liệu.');
+    }
+  };
+
+  const handlePasteRestoreSubmit = () => {
+    if (!onImportProgress) return;
+    const trimmed = pasteJson.trim();
+    if (!trimmed) {
+      setBackupMessage('Vui lòng dán nội dung JSON sao lưu trước khi khôi phục.');
+      return;
+    }
+    const ok = onImportProgress(trimmed);
+    if (ok) {
+      setBackupMessage('Đã khôi phục tiến độ từ JSON thành công!');
+      setPasteJson('');
+      setShowPasteRestore(false);
+    } else {
+      setBackupMessage('JSON không hợp lệ, vui lòng kiểm tra lại dữ liệu sao lưu.');
     }
   };
 
@@ -187,7 +321,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <span className="text-[11px] font-bold uppercase tracking-wider text-[#C9372C] dark:text-[#F87171]">
                   Từ vựng nổi bật hôm nay
                 </span>
-                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#F4EFE6] dark:bg-[#26221D] text-[#5C574F] dark:text-[#B8B0A4]">
+                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#F4EFE6] dark:bg-[#26221D] text-[#5C574F] dark:text-[#A8A095]">
                   {wordOfDay.level}
                 </span>
               </div>
@@ -205,7 +339,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     {progress.preferences.showPinyin && (
                       <>
                         <TonePinyin pinyin={wordOfDay.pinyin} enabled={progress.preferences.toneColors} />
-                        <span className="text-[#9E9689] dark:text-[#7E766B]">•</span>
+                        <span className="text-[#6E675C] dark:text-[#A8A095]">•</span>
                       </>
                     )}
                     <span className="text-xs sm:text-sm font-semibold text-[#146353] dark:text-[#6EE7B7] bg-[#E6F4F1] dark:bg-[#132E27] border border-[#B4DFD5]/70 dark:border-[#245E4F] px-2.5 py-0.5 rounded-lg">
@@ -218,13 +352,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
               <p className="mt-3 text-lg font-extrabold text-[#1C1B18] dark:text-[#F3EFE8]">{wordOfDay.meaning}</p>
               {wordOfDay.mnemonic && (
-                <p className="mt-2 text-sm text-[#5C574F] dark:text-[#B8B0A4] bg-[#F4EFE6] dark:bg-[#25221E] rounded-xl p-3 leading-relaxed">
+                <p className="mt-2 text-sm text-[#5C574F] dark:text-[#A8A095] bg-[#F4EFE6] dark:bg-[#25221E] rounded-xl p-3 leading-relaxed">
                   💡 {wordOfDay.mnemonic}
                 </p>
               )}
 
               <div className="mt-3.5 pt-3 border-t border-[#EAE3D5] dark:border-[#342F29] flex flex-wrap items-center justify-between gap-2.5">
-                <span className="text-xs text-[#6B655D] dark:text-[#B8B0A4] truncate flex-1 min-w-0">
+                <span className="text-xs text-[#6E675C] dark:text-[#A8A095] truncate flex-1 min-w-0">
                   {wordOfDay.example.hanzi}
                 </span>
                 <div className="flex items-center gap-2.5 shrink-0">
@@ -264,7 +398,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <h3 className="text-sm sm:text-base font-extrabold text-[#1C1B18] dark:text-[#F3EFE8]">
                 Người mới? Bắt đầu theo lộ trình chuẩn 3 bước
               </h3>
-              <p className="text-xs sm:text-sm text-[#5C574F] dark:text-[#B8B0A4]">
+              <p className="text-xs sm:text-sm text-[#5C574F] dark:text-[#A8A095]">
                 Chưa biết bắt đầu từ đâu? Chỉ cần chạm theo thứ tự: 1. Nghe 4 Thanh điệu → 2. Xem 18 Bộ thủ → 3. Vào
                 Bài 1 Xin chào.
               </p>
@@ -300,58 +434,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </section>
 
-      {/* Daily Quests (Nhiệm vụ mỗi ngày) */}
-      <section className="bg-white dark:bg-[#1C1A17] rounded-2xl border border-[#EAE3D5] dark:border-[#342F29] p-4 sm:p-5 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm sm:text-base font-extrabold text-[#1C1B18] dark:text-[#F3EFE8]">
-            🎯 Nhiệm vụ hôm nay
-          </h3>
-          <span className="text-xs font-bold text-[#C9372C] dark:text-[#F87171]">
-            {progress.dailyXp}/{progress.dailyGoalXp} XP
-          </span>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {[
-            {
-              title: 'Đạt mục tiêu XP ngày',
-              done: progress.dailyXp >= progress.dailyGoalXp,
-              progressText: `${Math.min(progress.dailyXp, progress.dailyGoalXp)}/${progress.dailyGoalXp} XP`,
-              onClick: () => onNavigate('practice'),
-            },
-            {
-              title: 'Luyện đọc hiểu phân cấp',
-              done: progress.completedReadingIds.length > 0,
-              progressText: `${progress.completedReadingIds.length} bài đã đọc`,
-              onClick: () => onNavigate('reading'),
-            },
-            {
-              title: 'Tập viết chữ Hán chuẩn nét',
-              done: progress.practicedHanzi.length >= 3,
-              progressText: `${progress.practicedHanzi.length}/3 chữ`,
-              onClick: () => onNavigate('writing'),
-            },
-          ].map((quest) => (
-            <button
-              key={quest.title}
-              type="button"
-              onClick={quest.onClick}
-              className={`min-h-[44px] p-3.5 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-2.5 ${
-                quest.done
-                  ? 'bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-300 dark:border-emerald-800/60'
-                  : 'bg-[#FAF6EE] dark:bg-[#26221D] border-[#E6DFD1] dark:border-[#342F29] hover:border-[#C9372C]/50'
-              }`}
-            >
-              <div>
-                <div className="text-xs font-bold text-[#1C1B18] dark:text-[#F3EFE8]">{quest.title}</div>
-                <div className="text-[11px] text-[#6E685E] dark:text-[#A39B8F] mt-0.5">{quest.progressText}</div>
-              </div>
-              <span className="text-sm">{quest.done ? '✅' : '➡️'}</span>
-            </button>
-          ))}
-        </div>
-      </section>
+      {/* Daily & Weekly Quest Board (R2) */}
+      <QuestBoard
+        dailyQuests={effectiveDailyQuests}
+        weeklyQuests={effectiveWeeklyQuests}
+        onClaimQuest={onClaimQuest ?? (() => {})}
+        onNavigate={onNavigate}
+      />
 
-      {/* R3: Daily Study Goal Banner */}
+      {/* Daily Study Goal Banner */}
       <section
         data-testid="daily-goal-card"
         className="rounded-2xl bg-white dark:bg-[#1C1A17] border border-[#EAE3D5] dark:border-[#342F29] p-5 shadow-2xs space-y-4"
@@ -374,7 +465,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   className={`inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full border ${
                     goalReached
                       ? 'bg-[#E6F4F1] dark:bg-[#132E27] text-[#146353] dark:text-[#6EE7B7] border-[#B4DFD5] dark:border-[#245E4F]'
-                      : 'bg-[#F4EFE6] dark:bg-[#26221D] text-[#5C574F] dark:text-[#B8B0A4] border-[#E5DDD0] dark:border-[#342F29]'
+                      : 'bg-[#F4EFE6] dark:bg-[#26221D] text-[#5C574F] dark:text-[#A8A095] border-[#E5DDD0] dark:border-[#342F29]'
                   }`}
                 >
                   {goalReached ? '✓ Đạt mục tiêu ngày' : `${dailyPct}% hoàn thành`}
@@ -383,7 +474,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   SRS đến hạn: {dueSrsCount}
                 </span>
               </div>
-              <p className="text-xs sm:text-sm text-[#5C574F] dark:text-[#B8B0A4]">
+              <p className="text-xs sm:text-sm text-[#5C574F] dark:text-[#A8A095]">
                 Đã tích lũy hôm nay:{' '}
                 <strong className="font-mono text-[#1C1B18] dark:text-[#F3EFE8]">
                   {dailyXp} / {effectiveDailyGoalXp} XP
@@ -394,7 +485,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <span className="text-xs font-medium text-[#6B655D] dark:text-[#B8B0A4] mr-1">Mục tiêu:</span>
+            <span className="text-xs font-medium text-[#6E675C] dark:text-[#A8A095] mr-1">Mục tiêu:</span>
             <div
               className="inline-flex p-1 rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] border border-[#E5DDD0] dark:border-[#342F29]"
               role="group"
@@ -411,7 +502,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     className={`min-h-[44px] min-w-[44px] px-3 py-2 rounded-lg text-xs font-bold font-mono transition-colors cursor-pointer ${
                       active
                         ? 'bg-white dark:bg-[#1C1A17] text-[#C9372C] dark:text-[#F87171] shadow-2xs'
-                        : 'text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8]'
+                        : 'text-[#5C574F] dark:text-[#A8A095] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8]'
                     }`}
                   >
                     {goal} XP
@@ -448,59 +539,63 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-[#1C1A17] border border-[#EAE3D5] dark:border-[#342F29] rounded-2xl px-4 py-3">
           <ToneLegendBar />
-          <span className="text-xs text-[#6B655D] dark:text-[#B8B0A4]">
+          <span className="text-xs text-[#6E675C] dark:text-[#A8A095]">
             Mẹo: Nhấn nút loa bất kỳ đâu để nghe phát âm tiếng phổ thông (普通话)
           </span>
         </div>
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="bg-white dark:bg-[#1C1A17] rounded-2xl border border-[#EAE3D5] dark:border-[#342F29] p-4 shadow-2xs">
-            <div className="flex items-center justify-between text-[#6B655D] dark:text-[#B8B0A4] text-xs font-medium mb-2">
+            <div className="flex items-center justify-between text-[#6E675C] dark:text-[#A8A095] text-xs font-medium mb-2">
               <span>Bài học hoàn thành</span>
               <BookOpen className="w-4 h-4 text-[#C9372C] dark:text-[#F87171]" />
             </div>
             <div className="text-2xl font-extrabold text-[#1C1B18] dark:text-[#F3EFE8]">
               {progress.completedLessonIds.length}
-              <span className="text-sm font-medium text-[#8C8478] dark:text-[#9D9589]"> / {LESSONS_DATA.length}</span>
+              <span className="text-sm font-medium text-[#6E675C] dark:text-[#A8A095]"> / {LESSONS_DATA.length}</span>
             </div>
             <div className="mt-2 h-1.5 rounded-full bg-[#F1EAE0] dark:bg-[#2A2621] overflow-hidden">
               <div
                 className="h-full bg-[#C9372C] dark:bg-[#F87171] rounded-full"
-                style={{ width: `${Math.round((progress.completedLessonIds.length / LESSONS_DATA.length) * 100)}%` }}
+                style={{
+                  width: `${Math.round((progress.completedLessonIds.length / Math.max(1, LESSONS_DATA.length)) * 100)}%`,
+                }}
               />
             </div>
           </div>
 
           <div className="bg-white dark:bg-[#1C1A17] rounded-2xl border border-[#EAE3D5] dark:border-[#342F29] p-4 shadow-2xs">
-            <div className="flex items-center justify-between text-[#6B655D] dark:text-[#B8B0A4] text-xs font-medium mb-2">
+            <div className="flex items-center justify-between text-[#6E675C] dark:text-[#A8A095] text-xs font-medium mb-2">
               <span>Từ vựng đã thuộc</span>
               <CheckCircle2 className="w-4 h-4 text-[#1D7A67] dark:text-[#34D399]" />
             </div>
             <div className="text-2xl font-extrabold text-[#1C1B18] dark:text-[#F3EFE8]">
               {progress.masteredVocabIds.length}
-              <span className="text-sm font-medium text-[#8C8478] dark:text-[#9D9589]"> / {VOCAB_DATA.length}</span>
+              <span className="text-sm font-medium text-[#6E675C] dark:text-[#A8A095]"> / {VOCAB_DATA.length}</span>
             </div>
             <div className="mt-2 h-1.5 rounded-full bg-[#F1EAE0] dark:bg-[#2A2621] overflow-hidden">
               <div
                 className="h-full bg-[#1D7A67] dark:bg-[#34D399] rounded-full"
-                style={{ width: `${Math.round((progress.masteredVocabIds.length / VOCAB_DATA.length) * 100)}%` }}
+                style={{
+                  width: `${Math.round((progress.masteredVocabIds.length / Math.max(1, VOCAB_DATA.length)) * 100)}%`,
+                }}
               />
             </div>
           </div>
 
           <div className="bg-white dark:bg-[#1C1A17] rounded-2xl border border-[#EAE3D5] dark:border-[#342F29] p-4 shadow-2xs">
-            <div className="flex items-center justify-between text-[#6B655D] dark:text-[#B8B0A4] text-xs font-medium mb-2">
+            <div className="flex items-center justify-between text-[#6E675C] dark:text-[#A8A095] text-xs font-medium mb-2">
               <span>Chữ Hán đã tập viết</span>
               <PenTool className="w-4 h-4 text-[#2B5EB8] dark:text-[#60A5FA]" />
             </div>
             <div className="text-2xl font-extrabold text-[#1C1B18] dark:text-[#F3EFE8]">
               {progress.practicedHanzi.length}
             </div>
-            <p className="text-[11px] text-[#7A7368] dark:text-[#9D9589] mt-1.5">Có hướng dẫn nét bút thuận chuẩn</p>
+            <p className="text-[11px] text-[#6E675C] dark:text-[#A8A095] mt-1.5">Có hướng dẫn nét bút thuận chuẩn</p>
           </div>
 
           <div className="bg-white dark:bg-[#1C1A17] rounded-2xl border border-[#EAE3D5] dark:border-[#342F29] p-4 shadow-2xs">
-            <div className="flex items-center justify-between text-[#6B655D] dark:text-[#B8B0A4] text-xs font-medium mb-2">
+            <div className="flex items-center justify-between text-[#6E675C] dark:text-[#A8A095] text-xs font-medium mb-2">
               <span>Thẻ SRS cần ôn hôm nay</span>
               <Award className="w-4 h-4 text-[#C4871D] dark:text-[#FBBF24]" />
             </div>
@@ -524,7 +619,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <h3 className="text-lg font-bold text-[#1C1B18] dark:text-[#F3EFE8]">
               Lộ trình 4 bước chinh phục tiếng Trung
             </h3>
-            <p className="text-xs sm:text-sm text-[#6B655D] dark:text-[#B8B0A4]">
+            <p className="text-xs sm:text-sm text-[#6E675C] dark:text-[#A8A095]">
               Đi theo thứ tự bên dưới để xây nền tảng phát âm, chữ viết và phản xạ giao tiếp vững chắc nhất.
             </p>
           </div>
@@ -538,7 +633,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             >
               <div>
                 <div className="flex items-center justify-between gap-2 mb-3">
-                  <span className="font-mono text-xs font-bold text-[#8C8478] dark:text-[#9D9589]">
+                  <span className="font-mono text-xs font-bold text-[#6E675C] dark:text-[#A8A095]">
                     BƯỚC {item.step}
                   </span>
                   <span className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${item.accent}`}>
@@ -548,7 +643,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <h4 className="text-base font-bold text-[#1C1B18] dark:text-[#F3EFE8] group-hover:text-[#C9372C] dark:group-hover:text-[#F87171] transition-colors">
                   {item.title}
                 </h4>
-                <p className="text-sm text-[#5C574F] dark:text-[#B8B0A4] mt-1.5 leading-relaxed">{item.desc}</p>
+                <p className="text-sm text-[#5C574F] dark:text-[#A8A095] mt-1.5 leading-relaxed">{item.desc}</p>
               </div>
               <div className="mt-4 pt-3 border-t border-[#F1EAE0] dark:border-[#2E2923]">
                 <button
@@ -565,13 +660,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </section>
 
-      {/* Curriculum Preview Grid */}
+      {/* Curriculum Preview Grid (Compact Level Tabs, Max 6 Cards) */}
       <section className="space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h3 className="text-lg font-bold text-[#1C1B18] dark:text-[#F3EFE8]">Danh sách khóa học HSK 1 – HSK 3</h3>
-            <p className="text-xs sm:text-sm text-[#6B655D] dark:text-[#B8B0A4]">
-              Nhấn vào bất kỳ bài học nào để xem từ vựng, hội thoại, bảng ngữ pháp trực quan và bài tập.
+            <h3 className="text-lg font-bold text-[#1C1B18] dark:text-[#F3EFE8]">
+              Lộ trình khóa học HSK 1 – HSK 3 ({LESSONS_DATA.length} bài)
+            </h3>
+            <p className="text-xs sm:text-sm text-[#6E675C] dark:text-[#A8A095]">
+              Chọn cấp độ để xem các bài tiêu biểu hoặc mở toàn bộ giáo trình New HSK 1–3.
             </p>
           </div>
           <button
@@ -579,13 +676,41 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             onClick={() => onNavigate('lessons')}
             className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#FAF6EE] dark:bg-[#26221D] border border-[#E6DFD1] dark:border-[#342F29] hover:border-[#C9372C]/50 text-xs sm:text-sm font-semibold text-[#C9372C] dark:text-[#F87171] inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-colors"
           >
-            <span>Xem tất cả</span>
-            <ArrowRight className="w-4 h-4 shrink-0" />
+            <span>Xem tất cả {previewLessonsForLevel.length} bài →</span>
           </button>
         </div>
 
-        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-          {LESSONS_DATA.map((lesson) => {
+        {/* Compact Level Tabs */}
+        <div
+          className="inline-flex flex-wrap gap-1.5 p-1 rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] border border-[#E5DDD0] dark:border-[#342F29]"
+          role="group"
+          aria-label="Chọn cấp độ HSK"
+        >
+          {levelLessonStats.map((stat) => {
+            const active = previewLevel === stat.level;
+            return (
+              <button
+                key={stat.level}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setPreviewLevel(stat.level)}
+                className={`min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+                  active
+                    ? 'bg-white dark:bg-[#1C1A17] text-[#C9372C] dark:text-[#F87171] shadow-2xs'
+                    : 'text-[#6E675C] dark:text-[#A8A095] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8]'
+                }`}
+              >
+                <span>{stat.level}</span>
+                <span className="font-mono text-[11px] opacity-85">
+                  ({stat.completed}/{stat.total})
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          {featuredLessons.map((lesson) => {
             const done = progress.completedLessonIds.includes(lesson.id);
             return (
               <button
@@ -596,7 +721,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-2">
-                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-[#F4EFE6] dark:bg-[#26221D] text-[#5C574F] dark:text-[#B8B0A4]">
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-[#F4EFE6] dark:bg-[#26221D] text-[#5C574F] dark:text-[#A8A095]">
                       {lesson.level}
                     </span>
                     {done ? (
@@ -604,7 +729,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         <CheckCircle2 className="w-3.5 h-3.5" /> Xong
                       </span>
                     ) : (
-                      <span className="text-[11px] text-[#8C8478] dark:text-[#9D9589]">Bài {lesson.number}</span>
+                      <span className="text-[11px] text-[#6E675C] dark:text-[#A8A095]">Bài {lesson.number}</span>
                     )}
                   </div>
                   <div className="font-hanzi text-lg font-bold text-[#1C1B18] dark:text-[#F3EFE8]">
@@ -614,7 +739,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     {lesson.title}
                   </div>
                 </div>
-                <div className="mt-3 pt-2.5 border-t border-[#F4EFE6] dark:border-[#2E2923] flex items-center justify-between text-[11px] text-[#7A7368] dark:text-[#9D9589]">
+                <div className="mt-3 pt-2.5 border-t border-[#F4EFE6] dark:border-[#2E2923] flex items-center justify-between text-[11px] text-[#6E675C] dark:text-[#A8A095]">
                   <span>{lesson.vocabIds.length} từ cốt lõi</span>
                   <span>~{lesson.estimatedMinutes} phút</span>
                 </div>
@@ -634,7 +759,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <h4 className="font-bold text-sm sm:text-base text-[#1C1B18] dark:text-[#F3EFE8]">
               Lợi thế đặc biệt của người Việt khi học tiếng Trung
             </h4>
-            <p className="text-xs sm:text-sm text-[#5C574F] dark:text-[#B8B0A4] leading-relaxed">
+            <p className="text-xs sm:text-sm text-[#5C574F] dark:text-[#A8A095] leading-relaxed">
               Hơn <strong>60% từ vựng tiếng Việt</strong> có gốc Hán-Việt (ví dụ:{' '}
               <em>học sinh = 学生, thời gian = 时间, tiến bộ = 进步, bác sĩ/y sinh = 医生</em>). HánNgữ Studio hiển thị âm
               Hán-Việt, giải mã bộ thủ và chỉ rõ những điểm khác biệt về trật tự từ để bạn tiếp thu nhanh hơn gấp nhiều
@@ -646,66 +771,128 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {/* Backup & Restore Progress */}
       {(onExportProgress || onImportProgress) && (
-        <section className="rounded-2xl bg-white dark:bg-[#1C1A17] border border-[#EAE3D5] dark:border-[#342F29] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <h4 className="font-bold text-sm sm:text-base text-[#1C1B18] dark:text-[#F3EFE8]">
-              Sao lưu & Khôi phục tiến độ học tập
-            </h4>
-            <p className="text-xs sm:text-sm text-[#5C574F] dark:text-[#B8B0A4]">
-              Tải file `.json` để giữ nguyên XP, chuỗi ngày, thẻ SRS và Sổ tay khi cài lại app `.ipa` hoặc đổi máy.
-            </p>
-            {backupMessage && (
-              <p className="text-xs font-semibold text-[#1D7A67] dark:text-[#34D399] pt-1">{backupMessage}</p>
-            )}
+        <section className="rounded-2xl bg-white dark:bg-[#1C1A17] border border-[#EAE3D5] dark:border-[#342F29] p-5 sm:p-6 space-y-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <h4 className="font-bold text-sm sm:text-base text-[#1C1B18] dark:text-[#F3EFE8]">
+                Sao lưu & Khôi phục tiến độ học tập
+              </h4>
+              <p className="text-xs sm:text-sm text-[#5C574F] dark:text-[#A8A095]">
+                Xuất file `.json` hoặc sao chép/dán JSON trực tiếp để giữ nguyên XP, chuỗi ngày, thẻ SRS và Nhiệm vụ khi đổi máy hoặc cài lại `.ipa`.
+              </p>
+              {backupMessage && (
+                <p role="status" aria-live="polite" className="text-xs font-semibold text-[#1D7A67] dark:text-[#34D399] pt-1">
+                  {backupMessage}
+                </p>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {onExportProgress && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const json = onExportProgress();
+                      const blob = new Blob([json], { type: 'application/json' });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = url;
+                      a.download = `hanngu-backup-${getLocalDateKey()}.json`;
+                      a.click();
+                      URL.revokeObjectURL(url);
+                      setBackupMessage('Đã xuất file sao lưu thành công!');
+                    }}
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] border border-[#E5DDD0] dark:border-[#342F29] text-xs font-bold text-[#1C1B18] dark:text-[#F3EFE8] hover:border-[#C9372C]/50 cursor-pointer"
+                  >
+                    <Download className="w-4 h-4 text-[#C9372C] dark:text-[#F87171] shrink-0" />
+                    <span>Xuất dữ liệu</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyBackupJson()}
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] border border-[#E5DDD0] dark:border-[#342F29] text-xs font-bold text-[#1C1B18] dark:text-[#F3EFE8] hover:border-[#C9372C]/50 cursor-pointer"
+                  >
+                    <ClipboardCopy className="w-4 h-4 text-[#C9372C] dark:text-[#F87171] shrink-0" />
+                    <span>Sao chép JSON</span>
+                  </button>
+                </>
+              )}
+
+              {onImportProgress && (
+                <>
+                  <label className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2.5 rounded-xl bg-[#1D7A67] dark:bg-[#10B981] text-white dark:text-[#08241C] text-xs font-bold cursor-pointer hover:opacity-90">
+                    <Upload className="w-4 h-4 shrink-0" />
+                    <span>Khôi phục file</span>
+                    <input
+                      type="file"
+                      accept="application/json,.json"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          const ok = onImportProgress(String(reader.result ?? ''));
+                          setBackupMessage(
+                            ok ? 'Đã khôi phục tiến độ thành công!' : 'File không hợp lệ, vui lòng chọn file .json đã xuất.'
+                          );
+                        };
+                        reader.readAsText(file);
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+
+                  <button
+                    type="button"
+                    aria-expanded={showPasteRestore}
+                    onClick={() => setShowPasteRestore((prev) => !prev)}
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#26221D] border border-[#E5DDD0] dark:border-[#342F29] hover:border-[#1D7A67]/60 text-xs font-bold text-[#1C1B18] dark:text-[#F3EFE8] cursor-pointer"
+                  >
+                    <FileJson className="w-4 h-4 text-[#1D7A67] dark:text-[#34D399] shrink-0" />
+                    <span>Dán JSON khôi phục</span>
+                  </button>
+                </>
+              )}
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            {onExportProgress && (
-              <button
-                type="button"
-                onClick={() => {
-                  const json = onExportProgress();
-                  const blob = new Blob([json], { type: 'application/json' });
-                  const url = URL.createObjectURL(blob);
-                  const a = document.createElement('a');
-                  a.href = url;
-                  a.download = `hanngu-backup-${new Date().toISOString().slice(0, 10)}.json`;
-                  a.click();
-                  URL.revokeObjectURL(url);
-                  setBackupMessage('Đã xuất file sao lưu thành công!');
-                }}
-                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2.5 rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] border border-[#E5DDD0] dark:border-[#342F29] text-xs font-bold text-[#1C1B18] dark:text-[#F3EFE8] hover:border-[#C9372C]/50 cursor-pointer"
+          {showPasteRestore && onImportProgress && (
+            <div className="pt-3 border-t border-[#EAE3D5] dark:border-[#342F29] space-y-2.5">
+              <label
+                htmlFor="paste-restore-json"
+                className="block text-xs font-semibold text-[#5C574F] dark:text-[#A8A095]"
               >
-                <Download className="w-4 h-4 text-[#C9372C] dark:text-[#F87171] shrink-0" />
-                <span>Xuất dữ liệu</span>
-              </button>
-            )}
-
-            {onImportProgress && (
-              <label className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2.5 rounded-xl bg-[#1D7A67] dark:bg-[#10B981] text-white dark:text-[#08241C] text-xs font-bold cursor-pointer hover:opacity-90">
-                <Upload className="w-4 h-4 shrink-0" />
-                <span>Khôi phục file</span>
-                <input
-                  type="file"
-                  accept="application/json,.json"
-                  className="hidden"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (!file) return;
-                    const reader = new FileReader();
-                    reader.onload = () => {
-                      const ok = onImportProgress(String(reader.result ?? ''));
-                      setBackupMessage(
-                        ok ? 'Đã khôi phục tiến độ thành công!' : 'File không hợp lệ, vui lòng chọn file .json đã xuất.'
-                      );
-                    };
-                    reader.readAsText(file);
-                    e.target.value = '';
-                  }}
-                />
+                Dán chuỗi JSON sao lưu (phù hợp cho iOS WKWebView):
               </label>
-            )}
-          </div>
+              <textarea
+                id="paste-restore-json"
+                rows={4}
+                value={pasteJson}
+                onChange={(e) => setPasteJson(e.target.value)}
+                placeholder='{"curriculumSchemaVersion": 2, "xp": ...}'
+                className="w-full rounded-xl bg-[#FAF6EE] dark:bg-[#25221E] border border-[#E5DDD0] dark:border-[#342F29] p-3 font-mono text-sm text-[#1C1B18] dark:text-[#F3EFE8] focus:border-[#1D7A67] focus:outline-none"
+              />
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handlePasteRestoreSubmit}
+                  className="min-h-[44px] px-4 py-2 rounded-xl bg-[#1D7A67] dark:bg-[#10B981] text-white dark:text-[#08241C] text-xs font-bold cursor-pointer hover:opacity-90"
+                >
+                  Khôi phục từ JSON
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowPasteRestore(false)}
+                  className="min-h-[44px] px-4 py-2 rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] border border-[#E5DDD0] dark:border-[#342F29] text-xs font-bold text-[#5C574F] dark:text-[#A8A095] cursor-pointer"
+                >
+                  Đóng
+                </button>
+              </div>
+            </div>
+          )}
         </section>
       )}
     </div>

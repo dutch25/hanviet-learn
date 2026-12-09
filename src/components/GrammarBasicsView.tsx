@@ -564,7 +564,7 @@ export const GrammarBasicsView: React.FC<GrammarBasicsViewProps> = ({
                 <div className="text-xs opacity-85 mt-0.5">{block.sub}</div>
               </div>
               {i < arr.length - 1 && (
-                <span className="text-lg font-extrabold text-[#9C9488] dark:text-[#7E766B]">→</span>
+                <span className="text-lg font-extrabold text-[#6E675C] dark:text-[#A8A095]">→</span>
               )}
             </React.Fragment>
           ))}
@@ -594,8 +594,8 @@ export const GrammarBasicsView: React.FC<GrammarBasicsViewProps> = ({
           />
         </div>
 
-        {/* Sentence Selector Pills: compact horizontal strip on mobile, wrap pills on sm+ */}
-        <div className="flex sm:flex-wrap items-center gap-2 overflow-x-auto sm:overflow-visible pb-1 sm:pb-0">
+        {/* Sentence Selector Pills: 2-col grid on mobile, wrap pills on sm+ (UX-09) */}
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
           {ANALYZED_SENTENCES.map((s, idx) => (
             <button
               key={s.id}
@@ -604,7 +604,7 @@ export const GrammarBasicsView: React.FC<GrammarBasicsViewProps> = ({
                 setSelectedSentenceIdx(idx);
                 setSelectedPartIdx(0);
               }}
-              className={`shrink-0 sm:shrink min-h-[44px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-all cursor-pointer whitespace-nowrap sm:whitespace-normal ${
+              className={`min-h-[44px] min-w-0 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-all cursor-pointer ${
                 selectedSentenceIdx === idx
                   ? 'bg-[#1C1B18] dark:bg-[#F3EFE8] text-white dark:text-[#141210] border-transparent shadow-xs'
                   : 'bg-[#FBF9F5] dark:bg-[#25221E] text-[#5C574F] dark:text-[#B8B0A4] border-[#E5DDD0] dark:border-[#342F29] hover:border-[#C9372C]'

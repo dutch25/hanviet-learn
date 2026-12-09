@@ -1,16 +1,19 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  BookOpen,
   CheckCircle2,
   Eye,
   EyeOff,
   Headphones,
+  HelpCircle,
   Keyboard,
   Layers,
   PenTool,
   RotateCw,
   Shuffle,
   Sparkles,
+  Trash2,
   Trophy,
   Volume2,
 } from 'lucide-react';
@@ -18,24 +21,15 @@ import { LESSONS_DATA } from '../data/lessonsData';
 import { TONES_DATA } from '../data/pinyinData';
 import { VOCAB_DATA } from '../data/vocabData';
 import { getSrsIntervalPreviews, type SrsRating } from '../hooks/useLearningProgress';
-import type { HskLevel, LearningProgress, ToneNumber, VocabItem } from '../types/learning';
-import type { BackBarAction, PracticeViewContext } from '../types/navigation';
+import type { HskLevel, ToneNumber, VocabItem } from '../types/learning';
+import type { PracticeArenaProps, PracticeViewContext } from '../types/navigation';
+import { playFeedbackSound } from '../utils/soundFeedback';
 import { extractUniqueHanzi, speakChinese, stripDiacritics, TONE_COLORS } from '../utils/speech';
 import { getVietnameseReading } from '../utils/vietnameseReading';
 import { BackBar } from './BackBar';
 import { SpeakButton, ToneHanzi, TonePinyin } from './ToneText';
 
-interface PracticeArenaProps {
-  progress: LearningProgress;
-  onReviewSrsCard: (vocabId: string, rating: SrsRating) => void;
-  onAddXp: (xp: number) => void;
-  onOpenWritingChar: (char: string) => void;
-  backAction?: BackBarAction;
-  preservedContext?: PracticeViewContext;
-  onContextChange?: (ctx: PracticeViewContext) => void;
-}
-
-type PracticeMode = 'flashcards' | 'listening' | 'tonePairs' | 'dictation' | 'sentences';
+type PracticeMode = PracticeViewContext['mode'];
 
 const TONE_CONTOUR_PATHS = new Map<ToneNumber, string>(TONES_DATA.map((t) => [t.tone, t.svgPath]));
 
@@ -55,7 +49,13 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
   backAction,
   preservedContext,
   onContextChange,
+  restoreToken,
+  onTrackActivity,
+  onLogMistake,
+  onClearMistake,
+  onClearAllMistakes,
 }) => {
+  const [prevRestoreToken, setPrevRestoreToken] = useState(restoreToken);
   const [mode, setMode] = useState<PracticeMode>(preservedContext?.mode ?? 'flashcards');
   const [levelFilter, setLevelFilter] = useState<'ALL' | HskLevel>(
     preservedContext?.levelFilter ?? 'ALL'
@@ -70,6 +70,17 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
   const [reviewedInSession, setReviewedInSession] = useState(0);
   const [sessionNow] = useState(() => Date.now());
   const onContextChangeRef = useRef(onContextChange);
+
+  if (restoreToken !== prevRestoreToken) {
+    setPrevRestoreToken(restoreToken);
+    if (preservedContext) {
+      setMode(preservedContext.mode);
+      setLevelFilter(preservedContext.levelFilter);
+      setQueueFilter(preservedContext.queueFilter);
+      setCardIndex(preservedContext.cardIndex);
+      setFlipped(preservedContext.flipped);
+    }
+  }
 
   useEffect(() => {
     onContextChangeRef.current = onContextChange;
@@ -169,19 +180,31 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     if (chosenId === listeningRound.target.id) {
       setListenScore((s) => s + 1);
       setListenStreak((st) => st + 1);
+      playFeedbackSound('correct');
       onAddXp(12);
+      onTrackActivity?.('quiz_correct', 1);
     } else {
       setListenStreak(0);
+      playFeedbackSound('wrong');
+      onLogMistake?.({
+        kind: 'vocab',
+        key: listeningRound.target.id,
+        hanzi: listeningRound.target.hanzi,
+        pinyin: listeningRound.target.pinyin,
+        meaning: listeningRound.target.meaning,
+        prompt: `Nghe chọn nghĩa: ${listeningRound.target.hanzi}`,
+        correctAnswer: `${listeningRound.target.hanzi} (${listeningRound.target.pinyin}) — ${listeningRound.target.meaning}`,
+      });
     }
   };
 
   const nextListeningQuestion = () => {
-    setListenChoice(null);
     const nextSeed = listenSeed + 1;
-    setListenSeed(nextSeed);
     const pool = levelVocab.length > 0 ? levelVocab : VOCAB_DATA;
     const nextTarget = pool[(nextSeed * 13 + 5) % pool.length];
-    setTimeout(() => speakChinese(nextTarget.hanzi, progress.preferences.speechRate), 120);
+    speakChinese(nextTarget.hanzi, progress.preferences.speechRate);
+    setListenChoice(null);
+    setListenSeed(nextSeed);
   };
 
   // ==================== TONE PAIR TRAINER STATE ====================
@@ -216,20 +239,32 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     if (matched) {
       setTonePairScore((s) => s + 1);
       setTonePairStreak((st) => st + 1);
+      playFeedbackSound('correct');
       onAddXp(15);
+      onTrackActivity?.('pinyin_drills', 1);
     } else {
       setTonePairStreak(0);
+      playFeedbackSound('wrong');
+      onLogMistake?.({
+        kind: 'pinyin',
+        key: `tonepair-${tonePairTarget.id}`,
+        hanzi: tonePairTarget.hanzi,
+        pinyin: tonePairTarget.pinyin,
+        meaning: tonePairTarget.meaning,
+        prompt: `Cặp thanh điệu: ${tonePairTarget.hanzi} (${tonePairTarget.meaning})`,
+        correctAnswer: `${formatToneLabel(tonePairTarget.tones[0])} + ${formatToneLabel(tonePairTarget.tones[1])}`,
+      });
     }
   };
 
   const nextTonePairQuestion = () => {
     const nextSeed = tonePairSeed + 1;
+    const nextTarget = tonePairPool[(nextSeed * 7 + 3) % tonePairPool.length];
+    speakChinese(nextTarget.hanzi, progress.preferences.speechRate);
     setTonePairSeed(nextSeed);
     setSelTone1(null);
     setSelTone2(null);
     setTonePairSubmitted(false);
-    const nextTarget = tonePairPool[(nextSeed * 7 + 3) % tonePairPool.length];
-    setTimeout(() => speakChinese(nextTarget.hanzi, progress.preferences.speechRate), 120);
   };
 
   // ==================== PINYIN DICTATION STATE ====================
@@ -252,20 +287,32 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
       setDictationResult('correct');
       setDictationScore((s) => s + 1);
       setDictationStreak((st) => st + 1);
+      playFeedbackSound('correct');
       onAddXp(15);
+      onTrackActivity?.('quiz_correct', 1);
     } else {
       setDictationResult('wrong');
       setDictationStreak(0);
+      playFeedbackSound('wrong');
+      onLogMistake?.({
+        kind: 'pinyin',
+        key: `dictation-${dictationTarget.id}`,
+        hanzi: dictationTarget.hanzi,
+        pinyin: dictationTarget.pinyin,
+        meaning: dictationTarget.meaning,
+        prompt: `Nghe chép Pinyin: ${dictationTarget.meaning}`,
+        correctAnswer: `${dictationTarget.pinyin} (${dictationTarget.hanzi})`,
+      });
     }
   };
 
   const nextDictationQuestion = () => {
     const nextSeed = dictationSeed + 1;
+    const nextTarget = dictationPool[(nextSeed * 11 + 2) % dictationPool.length];
+    speakChinese(nextTarget.hanzi, progress.preferences.speechRate);
     setDictationSeed(nextSeed);
     setDictationInput('');
     setDictationResult('idle');
-    const nextTarget = dictationPool[(nextSeed * 11 + 2) % dictationPool.length];
-    setTimeout(() => speakChinese(nextTarget.hanzi, progress.preferences.speechRate), 120);
   };
 
   // ==================== SENTENCE ARENA STATE ====================
@@ -311,10 +358,22 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     const target = activeSentence.tokens.join('');
     if (built === target) {
       setSentenceResult('correct');
+      playFeedbackSound('correct');
       speakChinese(target, progress.preferences.speechRate);
       onAddXp(15);
+      onTrackActivity?.('quiz_correct', 1);
     } else {
       setSentenceResult('wrong');
+      playFeedbackSound('wrong');
+      onLogMistake?.({
+        kind: 'quiz',
+        key: `sentence-${activeSentence.id}`,
+        hanzi: target,
+        pinyin: activeSentence.pinyinFull,
+        meaning: activeSentence.vietnamesePrompt,
+        prompt: `Ghép câu: "${activeSentence.vietnamesePrompt}"`,
+        correctAnswer: target,
+      });
     }
   };
 
@@ -322,6 +381,91 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     setPickedTokenIds([]);
     setSentenceResult('idle');
     setSentenceIdx((i) => (i + 1) % filteredSentenceExercises.length);
+  };
+
+  // ==================== CONTEXTUAL CLOZE DRILL STATE ====================
+  const [clozeSeed, setClozeSeed] = useState(0);
+  const [clozeChoice, setClozeChoice] = useState<string | null>(null);
+  const [clozeScore, setClozeScore] = useState(0);
+  const [clozeStreak, setClozeStreak] = useState(0);
+
+  const allClozeVocab = useMemo(
+    () => VOCAB_DATA.filter((item) => item.example.hanzi.includes(item.hanzi)),
+    []
+  );
+
+  const clozePool = useMemo(() => {
+    const inLevel = levelVocab.filter((item) => item.example.hanzi.includes(item.hanzi));
+    return inLevel.length > 0 ? inLevel : allClozeVocab;
+  }, [allClozeVocab, levelVocab]);
+
+  const clozeRound = useMemo(() => {
+    if (clozePool.length === 0) return null;
+    const targetIdx = (clozeSeed * 11 + 3) % clozePool.length;
+    const target = clozePool[targetIdx];
+    const promptSentence = target.example.hanzi.replace(target.hanzi, '____');
+
+    const distractors: VocabItem[] = [];
+    for (let offset = 1; distractors.length < 3 && offset <= clozePool.length; offset++) {
+      const candidate = clozePool[(targetIdx + offset * 5) % clozePool.length];
+      if (
+        candidate.id !== target.id &&
+        candidate.hanzi !== target.hanzi &&
+        !distractors.some((d) => d.id === candidate.id || d.hanzi === candidate.hanzi)
+      ) {
+        distractors.push(candidate);
+      }
+    }
+
+    if (distractors.length < 3) {
+      const fallbackPool = allClozeVocab.length >= 4 ? allClozeVocab : VOCAB_DATA;
+      for (let offset = 0; distractors.length < 3 && offset < fallbackPool.length; offset++) {
+        const candidate = fallbackPool[(targetIdx + offset * 7) % fallbackPool.length];
+        if (
+          candidate.id !== target.id &&
+          candidate.hanzi !== target.hanzi &&
+          !distractors.some((d) => d.id === candidate.id || d.hanzi === candidate.hanzi)
+        ) {
+          distractors.push(candidate);
+        }
+      }
+    }
+
+    const options = [target, ...distractors].sort(
+      (a, b) =>
+        ((a.id.charCodeAt(2) + clozeSeed * 3) % 19) -
+        ((b.id.charCodeAt(2) + clozeSeed * 3) % 19)
+    );
+    return { target, promptSentence, options };
+  }, [allClozeVocab, clozePool, clozeSeed]);
+
+  const handlePickCloze = (chosenId: string) => {
+    if (clozeChoice !== null || !clozeRound) return;
+    setClozeChoice(chosenId);
+    if (chosenId === clozeRound.target.id) {
+      setClozeScore((s) => s + 1);
+      setClozeStreak((st) => st + 1);
+      playFeedbackSound('correct');
+      onAddXp(10);
+      onTrackActivity?.('quiz_correct', 1);
+    } else {
+      setClozeStreak(0);
+      playFeedbackSound('wrong');
+      onLogMistake?.({
+        kind: 'vocab',
+        key: clozeRound.target.id,
+        hanzi: clozeRound.target.hanzi,
+        pinyin: clozeRound.target.pinyin,
+        meaning: clozeRound.target.meaning,
+        prompt: clozeRound.promptSentence,
+        correctAnswer: clozeRound.target.hanzi,
+      });
+    }
+  };
+
+  const nextClozeQuestion = () => {
+    setClozeChoice(null);
+    setClozeSeed((s) => s + 1);
   };
 
   const handleLevelChange = (lvl: 'ALL' | HskLevel) => {
@@ -340,43 +484,61 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     setPickedTokenIds([]);
     setSentenceResult('idle');
     setSentenceIdx(0);
+    setClozeChoice(null);
+    setClozeSeed(0);
   };
+
+  const mistakes = progress.mistakes ?? [];
 
   const modeItems: {
     id: PracticeMode;
     title: string;
     desc: string;
     icon: React.ComponentType<{ className?: string }>;
+    badge?: number;
   }[] = [
     {
       id: 'flashcards',
-      title: 'Flashcard SRS 3D',
-      desc: 'Lật thẻ nhớ sâu theo khoảng cách thời gian',
+      title: 'Ôn SRS',
+      desc: 'Flashcard 3D lặp lại ngắt quãng',
       icon: Layers,
     },
     {
       id: 'listening',
-      title: 'Luyện Nghe Phản Xạ',
-      desc: 'Nghe phát âm tiếng Trung chọn nghĩa nhanh',
+      title: 'Nghe chọn từ',
+      desc: 'Nghe phát âm tiếng Trung chọn nghĩa',
       icon: Headphones,
     },
     {
       id: 'tonePairs',
-      title: 'Luyện Cặp Thanh Điệu',
-      desc: 'Nghe từ 2 âm tiết & nhận diện cặp thanh',
+      title: 'Cặp thanh điệu',
+      desc: 'Nghe từ 2 âm tiết & nhận diện thanh',
       icon: Activity,
     },
     {
       id: 'dictation',
-      title: 'Gõ Pinyin & Nghe Chép',
-      desc: 'Nghe âm thanh & gõ lại Pinyin chính xác',
+      title: 'Nghe chép',
+      desc: 'Nghe âm thanh & gõ lại Pinyin',
       icon: Keyboard,
     },
     {
       id: 'sentences',
-      title: 'Ghép Câu Ngữ Pháp',
-      desc: 'Luyện trật tự từ tiếng Trung vs tiếng Việt',
+      title: 'Ghép câu',
+      desc: 'Luyện trật tự từ chuẩn ngữ pháp',
       icon: Shuffle,
+    },
+    {
+      id: 'cloze',
+      title: 'Điền từ vào câu',
+      desc: 'Chọn từ đúng theo ngữ cảnh câu ví dụ',
+      icon: HelpCircle,
+    },
+    {
+      id: 'mistakes',
+      title: 'Sổ tay lỗi sai',
+      desc: 'Ôn lại từ & câu đã từng trả lời nhầm',
+      icon: BookOpen,
+      badge: mistakes.length,
     },
   ];
 
@@ -424,8 +586,8 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
         </div>
       </div>
 
-      {/* Mode Switcher: Compact horizontal pill strip on <lg, 5 cards on lg+ */}
-      <div className="flex lg:grid lg:grid-cols-5 gap-2 lg:gap-3 overflow-x-auto lg:overflow-visible pb-1 lg:pb-0">
+      {/* Mode Switcher: Responsive wrapping pill grid on mobile, 7 cards on desktop (UX-08a) */}
+      <div className="grid grid-cols-2 sm:flex sm:flex-wrap lg:grid lg:grid-cols-4 xl:grid-cols-7 gap-2 lg:gap-2.5">
         {modeItems.map((item) => {
           const Icon = item.icon;
           const active = mode === item.id;
@@ -435,7 +597,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
               type="button"
               data-testid={`practice-mode-${item.id}`}
               onClick={() => setMode(item.id)}
-              className={`shrink-0 lg:shrink min-h-[44px] px-3.5 py-2 lg:p-3.5 rounded-xl lg:rounded-2xl border text-left transition-all cursor-pointer flex items-center lg:items-start gap-2 lg:gap-3 ${
+              className={`min-h-[44px] min-w-0 px-3 py-2.5 lg:p-3 rounded-xl lg:rounded-2xl border text-left transition-all cursor-pointer flex items-center lg:items-start gap-2 lg:gap-2.5 ${
                 active
                   ? 'bg-[#C9372C] dark:bg-[#DC4B40] text-white border-[#C9372C] dark:border-[#DC4B40] shadow-md'
                   : 'bg-white dark:bg-[#1C1A17] border-[#EAE3D5] dark:border-[#342F29] hover:border-[#C9372C]/40 dark:hover:border-[#F87171]/45 text-[#1C1B18] dark:text-[#F3EFE8]'
@@ -446,14 +608,25 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                   active ? 'bg-white/15' : 'bg-[#F4EFE6] dark:bg-[#26221D] text-[#C9372C] dark:text-[#F87171]'
                 }`}
               >
-                <Icon className="w-4 h-4 lg:w-5 lg:h-5" />
+                <Icon className="w-4 h-4" />
               </div>
-              <div className="min-w-0">
-                <div className="font-bold text-xs sm:text-sm leading-snug whitespace-nowrap lg:whitespace-normal">
-                  {item.title}
+              <div className="min-w-0 flex-1">
+                <div className="font-bold text-xs sm:text-sm leading-snug flex items-center justify-between gap-1.5">
+                  <span className="truncate sm:whitespace-normal">{item.title}</span>
+                  {item.badge !== undefined && item.badge > 0 && (
+                    <span
+                      className={`shrink-0 px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                        active
+                          ? 'bg-white/25 text-white'
+                          : 'bg-[#C9372C]/12 dark:bg-[#F87171]/20 text-[#C9372C] dark:text-[#FCA5A5]'
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
                 </div>
                 <div
-                  className={`hidden lg:block text-xs mt-0.5 leading-snug ${
+                  className={`hidden lg:block text-[11px] mt-0.5 leading-snug ${
                     active ? 'text-white/85' : 'text-[#6B655D] dark:text-[#B8B0A4]'
                   }`}
                 >
@@ -576,7 +749,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                         )}
                       </div>
 
-                      <div className="inline-flex items-center gap-1.5 text-sm font-medium text-[#8C8478] dark:text-[#B8B0A4]">
+                      <div className="inline-flex items-center gap-1.5 text-sm font-medium text-[#6E675C] dark:text-[#A8A095]">
                         <RotateCw className="w-4 h-4" />
                         <span>Nhấn vào thẻ để lật xem nghĩa, cách đọc & ví dụ</span>
                       </div>
@@ -591,13 +764,25 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                       <div className="space-y-3">
                         <div className="flex flex-wrap items-start justify-between gap-2.5">
                           <div>
-                            <div className="flex items-baseline gap-2.5">
-                              <span className="font-hanzi text-4xl font-bold text-[#1C1B18] dark:text-[#F3EFE8]">
-                                {currentCard.hanzi}
+                            <div className="flex items-baseline gap-2.5 flex-wrap">
+                              <span className="text-4xl font-bold">
+                                <ToneHanzi
+                                  hanzi={currentCard.hanzi}
+                                  tones={currentCard.tones}
+                                  enabled={progress.preferences.toneColors}
+                                />
                               </span>
-                              <span className="font-mono text-lg font-bold text-[#C9372C] dark:text-[#F87171]">
-                                {currentCard.pinyin}
+                              <span className="font-mono text-lg font-bold">
+                                <TonePinyin
+                                  pinyin={currentCard.pinyin}
+                                  enabled={progress.preferences.toneColors}
+                                />
                               </span>
+                              {progress.preferences.showHanViet && currentCard.hanViet && (
+                                <span className="text-xs font-bold px-2 py-0.5 rounded-md bg-[#FEF3C7] dark:bg-[#2E2513] text-[#9A630E] dark:text-[#FDE68A]">
+                                  {currentCard.hanViet}
+                                </span>
+                              )}
                             </div>
                             <div className="mt-1.5 inline-block text-xs sm:text-sm font-semibold px-2.5 py-0.5 rounded-lg bg-[#E6F4F1] dark:bg-[#132E27] text-[#146353] dark:text-[#6EE7B7] border border-[#B4DFD5]/70 dark:border-[#245E4F]">
                               Đọc: {getVietnameseReading(currentCard.pinyin, currentCard.id)}
@@ -658,12 +843,28 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                         </div>
                       </div>
 
-                      <div className="text-[11px] text-center text-[#8C8478] dark:text-[#B8B0A4] pt-2">
+                      <div className="text-[11px] text-center text-[#6E675C] dark:text-[#A8A095] pt-2">
                         Đánh giá mức độ ghi nhớ bên dưới để hệ thống SRS hẹn lịch ôn lại!
                       </div>
                     </div>
                   </div>
                 </div>
+
+                {/* Clear Flip Helper Button when not flipped (UX-08d) */}
+                {!flipped && (
+                  <button
+                    type="button"
+                    data-testid="srs-flip-btn"
+                    onClick={() => {
+                      setFlipped(true);
+                      speakChinese(currentCard.hanzi, progress.preferences.speechRate);
+                    }}
+                    className="w-full min-h-[44px] px-4 py-2.5 rounded-2xl bg-[#FAF6EE] dark:bg-[#26221D] border border-[#E2D9C8] dark:border-[#342F29] hover:border-[#C9372C]/50 dark:hover:border-[#F87171]/50 text-xs sm:text-sm font-bold text-[#1C1B18] dark:text-[#F3EFE8] inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                  >
+                    <RotateCw className="w-4 h-4 text-[#C9372C] dark:text-[#F87171]" />
+                    <span>Lật thẻ xem đáp án</span>
+                  </button>
+                )}
 
                 {/* SRS Rating Buttons with Dynamic Interval Previews */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -902,7 +1103,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                       <div className="text-[11px] font-semibold text-[#6B655D] dark:text-[#B8B0A4]">{slot.label}</div>
                       <div
                         className={`text-xs font-bold mt-0.5 ${
-                          slot.tone ? TONE_COLORS[slot.tone].text : 'text-[#8C8478] dark:text-[#7E766B]'
+                          slot.tone ? TONE_COLORS[slot.tone].text : 'text-[#6E675C] dark:text-[#A8A095]'
                         }`}
                       >
                         {slot.tone ? formatToneLabel(slot.tone) : 'Chưa chọn'}
@@ -1122,7 +1323,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                 onChange={(e) => setDictationInput(e.target.value)}
                 disabled={dictationResult !== 'idle'}
                 placeholder="Nhập Pinyin (vd: nihao, nǐ hǎo, lvyou)..."
-                className="flex-1 min-h-[44px] px-4 py-3 rounded-xl bg-white dark:bg-[#1C1A17] text-[#1C1B18] dark:text-[#F3EFE8] placeholder:text-[#8C8478] dark:placeholder:text-[#7E766B] border border-[#DCD2C0] dark:border-[#3A352E] focus:outline-none focus:ring-2 focus:ring-[#C9372C]/30 dark:focus:ring-[#F87171]/35 font-mono text-base sm:text-sm"
+                className="flex-1 min-h-[44px] px-4 py-3 rounded-xl bg-white dark:bg-[#1C1A17] text-[#1C1B18] dark:text-[#F3EFE8] placeholder:text-[#6E675C] dark:placeholder:text-[#A8A095] border border-[#DCD2C0] dark:border-[#3A352E] focus:outline-none focus:ring-2 focus:ring-[#C9372C]/30 dark:focus:ring-[#F87171]/35 font-mono text-base sm:text-sm"
               />
               {dictationResult === 'idle' && (
                 <button
@@ -1217,7 +1418,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
             }`}
           >
             {pickedTokens.length === 0 ? (
-              <span className="text-xs text-[#9C9488] dark:text-[#B8B0A4]">
+              <span className="text-xs text-[#6E675C] dark:text-[#A8A095]">
                 Chọn các từ bên dưới theo đúng trật tự tiếng Trung...
               </span>
             ) : (
@@ -1265,7 +1466,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                 Chưa đúng trật tự rồi, bấm vào mảnh chữ để xếp lại nhé!
               </span>
             ) : (
-              <span className="text-xs text-[#8C8478] dark:text-[#B8B0A4]">Hoàn thành đúng thưởng +15 XP</span>
+              <span className="text-xs text-[#6E675C] dark:text-[#A8A095]">Hoàn thành đúng thưởng +15 XP</span>
             )}
 
             <div className="flex items-center gap-2">
@@ -1289,6 +1490,230 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
               )}
             </div>
           </div>
+        </div>
+      )}
+      {/* MODE 6: CONTEXTUAL CLOZE DRILL (R3) */}
+      {mode === 'cloze' && clozeRound && (
+        <div className="max-w-2xl mx-auto bg-white dark:bg-[#1C1A17] rounded-3xl border border-[#EAE3D5] dark:border-[#342F29] p-6 sm:p-8 shadow-xs space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 text-xs font-bold">
+            <span className="inline-flex items-center gap-1.5 text-[#1D7A67] dark:text-[#34D399]">
+              <Trophy className="w-4 h-4" /> Điểm: {clozeScore}
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-[#C4871D] dark:text-[#FBBF24]">
+              <Sparkles className="w-4 h-4" /> Chuỗi đúng: {clozeStreak}
+            </span>
+          </div>
+
+          <div className="rounded-2xl bg-[#FBF9F5] dark:bg-[#25221E] border border-[#EAE3D5] dark:border-[#342F29] p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#C9372C] dark:text-[#F87171]">
+                Điền từ thích hợp vào chỗ trống
+              </span>
+              <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#F4EFE6] dark:bg-[#26221D] text-[#5C574F] dark:text-[#B8B0A4]">
+                {clozeRound.target.level}
+              </span>
+            </div>
+
+            <div className="font-hanzi-sans text-2xl sm:text-3xl font-bold text-[#1C1B18] dark:text-[#F3EFE8] leading-relaxed">
+              {clozeChoice !== null ? (
+                <span>
+                  {clozeRound.target.example.hanzi}
+                </span>
+              ) : (
+                <span>{clozeRound.promptSentence}</span>
+              )}
+            </div>
+
+            <div className="text-sm text-[#5C574F] dark:text-[#B8B0A4]">
+              Nghĩa câu: <strong className="text-[#1C1B18] dark:text-[#F3EFE8]">{clozeRound.target.example.meaning}</strong>
+            </div>
+
+            {clozeChoice !== null && (
+              <div className="pt-2 border-t border-[#EAE3D5] dark:border-[#342F29] flex items-center justify-between gap-2">
+                <span className="font-mono text-xs sm:text-sm font-semibold text-[#1D7A67] dark:text-[#34D399]">
+                  {clozeRound.target.example.pinyin}
+                </span>
+                <SpeakButton text={clozeRound.target.example.hanzi} rate={progress.preferences.speechRate} size="sm" />
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            {clozeRound.options.map((opt) => {
+              const answered = clozeChoice !== null;
+              const isCorrect = opt.id === clozeRound.target.id;
+              const isPicked = opt.id === clozeChoice;
+              let cls =
+                'bg-[#FBF9F5] dark:bg-[#25221E] border-[#E5DDD0] dark:border-[#342F29] hover:border-[#C9372C] dark:hover:border-[#F87171] text-[#1C1B18] dark:text-[#F3EFE8]';
+              if (answered) {
+                if (isCorrect) {
+                  cls =
+                    'bg-[#E6F4F1] dark:bg-[#132E27] border-[#1D7A67] dark:border-[#34D399] text-[#146353] dark:text-[#6EE7B7] ring-2 ring-[#1D7A67]/20 dark:ring-[#34D399]/25';
+                } else if (isPicked) {
+                  cls =
+                    'bg-[#FDECEC] dark:bg-[#331817] border-[#C9372C] dark:border-[#F87171] text-[#B42318] dark:text-[#FCA5A5]';
+                } else {
+                  cls = 'bg-[#FBF9F5] dark:bg-[#25221E] border-[#EAE3D5] dark:border-[#342F29] opacity-55';
+                }
+              }
+
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  data-testid={`cloze-opt-${opt.id}`}
+                  disabled={answered}
+                  onClick={() => handlePickCloze(opt.id)}
+                  className={`min-h-[44px] p-4 rounded-2xl border text-left transition-all cursor-pointer disabled:cursor-default ${cls}`}
+                >
+                  <div className="font-hanzi text-2xl font-bold">{opt.hanzi}</div>
+                  {answered && (
+                    <div className="mt-1 text-xs space-y-0.5">
+                      <div className="font-mono font-semibold">{opt.pinyin}</div>
+                      <div className="opacity-85">{opt.meaning}</div>
+                    </div>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {clozeChoice !== null && (
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#F1EAE0] dark:border-[#342F29]">
+              <div className="text-sm font-bold">
+                {clozeChoice === clozeRound.target.id ? (
+                  <span className="text-[#1D7A67] dark:text-[#34D399]">✓ Chính xác! (+10 XP)</span>
+                ) : (
+                  <span className="text-[#C9372C] dark:text-[#F87171]">
+                    Đáp án đúng: {clozeRound.target.hanzi} ({clozeRound.target.pinyin}) — {clozeRound.target.meaning}
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={nextClozeQuestion}
+                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1C1B18] dark:bg-[#26221D] hover:bg-[#C9372C] dark:hover:bg-[#DC4B40] text-white text-xs font-bold cursor-pointer border border-transparent dark:border-[#342F29]"
+              >
+                Câu tiếp theo →
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* MODE 7: MISTAKE NOTEBOOK (R3) */}
+      {mode === 'mistakes' && (
+        <div className="max-w-3xl mx-auto space-y-4">
+          <div className="bg-white dark:bg-[#1C1A17] rounded-3xl border border-[#EAE3D5] dark:border-[#342F29] p-5 sm:p-6 flex flex-wrap items-center justify-between gap-3 shadow-xs">
+            <div>
+              <h3 className="text-lg font-extrabold text-[#1C1B18] dark:text-[#F3EFE8]">
+                Sổ tay Lỗi sai ({mistakes.length})
+              </h3>
+              <p className="text-xs sm:text-sm text-[#5C574F] dark:text-[#B8B0A4] mt-0.5">
+                Tự động ghi lại những câu và từ vựng bạn từng trả lời nhầm để ôn tập có trọng tâm.
+              </p>
+            </div>
+            {mistakes.length > 0 && onClearAllMistakes && (
+              <button
+                type="button"
+                data-testid="clear-all-mistakes-btn"
+                onClick={onClearAllMistakes}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-[#FDECEC] dark:bg-[#331817] border border-[#F5C2BE] dark:border-[#6E2823] text-[#B42318] dark:text-[#FCA5A5] hover:bg-[#C9372C] hover:text-white text-xs font-bold cursor-pointer transition-colors"
+              >
+                <Trash2 className="w-4 h-4 shrink-0" />
+                <span>Xóa tất cả</span>
+              </button>
+            )}
+          </div>
+
+          {mistakes.length === 0 ? (
+            <div className="rounded-3xl bg-white dark:bg-[#1C1A17] border border-[#EAE3D5] dark:border-[#342F29] p-8 sm:p-10 text-center space-y-4 shadow-xs">
+              <div className="w-16 h-16 mx-auto rounded-full bg-[#E6F4F1] dark:bg-[#132E27] text-[#1D7A67] dark:text-[#34D399] flex items-center justify-center">
+                <CheckCircle2 className="w-8 h-8" />
+              </div>
+              <h4 className="text-lg font-extrabold text-[#1C1B18] dark:text-[#F3EFE8]">
+                Chưa có lỗi sai nào — hãy tiếp tục phát huy!
+              </h4>
+              <p className="text-sm text-[#5C574F] dark:text-[#B8B0A4] max-w-md mx-auto">
+                Khi bạn làm bài nghe, điền từ, luyện thanh điệu hoặc thi thử và có câu chưa chính xác, hệ thống sẽ lưu vào đây để bạn ôn lại.
+              </p>
+              <button
+                type="button"
+                onClick={() => setMode('cloze')}
+                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#C9372C] dark:bg-[#DC4B40] hover:bg-[#A62920] text-white text-xs sm:text-sm font-bold cursor-pointer transition-colors"
+              >
+                Thử Điền từ vào câu →
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {mistakes.map((m) => (
+                <div
+                  key={m.id}
+                  data-testid={`mistake-item-${m.id}`}
+                  className="bg-white dark:bg-[#1C1A17] rounded-2xl border border-[#EAE3D5] dark:border-[#342F29] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs"
+                >
+                  <div className="space-y-2 min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#F4EFE6] dark:bg-[#26221D] text-[#5C574F] dark:text-[#B8B0A4]">
+                        {m.kind === 'vocab' ? 'Từ vựng' : m.kind === 'pinyin' ? 'Pinyin & Thanh điệu' : 'Ngữ pháp & Câu'}
+                      </span>
+                      <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#FDECEC] dark:bg-[#331817] text-[#B42318] dark:text-[#FCA5A5] border border-[#F5C2BE] dark:border-[#6E2823]">
+                        Sai {m.wrongCount} lần
+                      </span>
+                    </div>
+
+                    <div className="text-xs sm:text-sm text-[#5C574F] dark:text-[#B8B0A4]">
+                      <span className="font-semibold text-[#1C1B18] dark:text-[#F3EFE8]">Đề bài:</span> {m.prompt}
+                    </div>
+
+                    <div className="flex flex-wrap items-baseline gap-2.5">
+                      {m.hanzi && (
+                        <span className="text-2xl font-bold">
+                          <ToneHanzi hanzi={m.hanzi} enabled={progress.preferences.toneColors} />
+                        </span>
+                      )}
+                      {m.pinyin && (
+                        <span className="font-mono text-sm font-bold">
+                          <TonePinyin pinyin={m.pinyin} enabled={progress.preferences.toneColors} />
+                        </span>
+                      )}
+                      {m.meaning && (
+                        <span className="text-sm font-semibold text-[#1D7A67] dark:text-[#34D399]">
+                          — {m.meaning}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="text-xs sm:text-sm font-bold text-[#1D7A67] dark:text-[#34D399]">
+                      Đáp án đúng: {m.correctAnswer}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {(m.hanzi || /[\u4e00-\u9fff]/.test(m.correctAnswer)) && (
+                      <SpeakButton
+                        text={m.hanzi ?? m.correctAnswer}
+                        rate={progress.preferences.speechRate}
+                        size="sm"
+                      />
+                    )}
+                    {onClearMistake && (
+                      <button
+                        type="button"
+                        data-testid={`clear-mistake-${m.id}`}
+                        onClick={() => onClearMistake(m.id)}
+                        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-[#E6F4F1] dark:bg-[#132E27] border border-[#B4DFD5] dark:border-[#245E4F] text-[#146353] dark:text-[#6EE7B7] hover:bg-[#1D7A67] hover:text-white text-xs font-bold cursor-pointer transition-colors"
+                      >
+                        <CheckCircle2 className="w-4 h-4 shrink-0" />
+                        <span>Đã nhớ / Xóa lỗi</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -87,7 +87,7 @@ const EXACT_READINGS: Record<string, string> = {
   'yìqǐ': 'i chỉ',
   'yīnwèi': 'in uây',
 
-  // Bài 8
+  // Bài 8 (HSK 3)
   'juéde': 'chuế tơ',
   'suīrán': 'xuây rán',
   'yuèláiyuè': 'duyê lái duyê',
@@ -96,6 +96,49 @@ const EXACT_READINGS: Record<string, string> = {
   'bāngzhù': 'pang tru',
   'jiānchí': 'chen chứ',
   'jìnbù': 'chin pu',
+
+  // Bổ sung New HSK 1-3 thông dụng & biến điệu
+  'nín': 'nín',
+  'duìbuqǐ': 'tuây pu chỉ',
+  'méi guānxi': 'mấy coan xi',
+  'zàijiàn': 'chai chen',
+  'bú yòng xiè': 'bú dung xiệ',
+  'shénme míngzi': 'sẩn mơ míng chư',
+  'shéi': 'sấy',
+  'nǎ': 'nả',
+  'nǎr': 'nả-r',
+  'zhèr': 'trơ-r',
+  'nàr': 'na-r',
+  'duōshao qián': 'tua sảo chén',
+  'shǒujī': 'sẩu chi',
+  'hàomǎ': 'hao mả',
+  'diànhuà': 'ten hoa',
+  'yīyuàn': 'i duyên',
+  'xuéxiào': 'xuế xeo',
+  'píngguǒ': 'phính của',
+  'dàxué': 'ta xuế',
+  'xiàxuě': 'xea xuể',
+  'diànyǐng': 'ten ỉnh',
+  'fēijī': 'phây chi',
+  'jīchǎng': 'chi trảng',
+  'liǎng': 'lẻng',
+  'èr': 'ơ',
+  'yī': 'i',
+  'sān': 'san',
+  'sì': 'xư',
+  'wǔ': 'ủ',
+  'liù': 'liêu',
+  'qī': 'chi',
+  'bā': 'pa',
+  'jiǔ': 'chiểu',
+  'bǎi': 'pải',
+  'qiān': 'chen',
+  'wàn': 'oan',
+  'yǒudiǎnr': 'dẩu tẻn-r',
+  'yìdiǎnr': 'i tẻn-r',
+  'wèishénme': 'uây sẩn mơ',
+  'shénme shíhou': 'sẩn mơ sứ hâu',
+  'zěnmeyàng': 'chẩn mơ dang',
 };
 
 const INITIAL_MAP: [string, string][] = [
@@ -104,10 +147,15 @@ const INITIAL_MAP: [string, string][] = [
   ['sh', 's'],
   ['b', 'p'],
   ['p', 'ph'],
+  ['m', 'm'],
+  ['f', 'ph'],
   ['d', 't'],
   ['t', 'th'],
+  ['n', 'n'],
+  ['l', 'l'],
   ['g', 'c'],
   ['k', 'kh'],
+  ['h', 'h'],
   ['j', 'ch'],
   ['q', 'ch'],
   ['x', 'x'],
@@ -115,7 +163,6 @@ const INITIAL_MAP: [string, string][] = [
   ['c', 'x'],
   ['s', 'x'],
   ['r', 'r'],
-  ['f', 'ph'],
   ['w', 'u'],
   ['y', 'd'],
 ];
@@ -139,6 +186,9 @@ const FINAL_MAP: [string, string][] = [
   ['an', 'an'],
   ['en', 'ân'],
   ['in', 'in'],
+  ['un', 'uân'],
+  ['ia', 'ea'],
+  ['ua', 'oa'],
   ['ie', 'iê'],
   ['ue', 'uê'],
   ['üe', 'uê'],
@@ -151,6 +201,66 @@ const FINAL_MAP: [string, string][] = [
   ['o', 'ô'],
 ];
 
+const UMLAUT_FINAL_MAP: Record<string, string> = {
+  u: 'uy',
+  ü: 'uy',
+  un: 'uyn',
+  ün: 'uyn',
+  uan: 'uyên',
+  üan: 'uyên',
+  ue: 'uê',
+  üe: 'uê',
+};
+
+const VALID_FINALS = new Set([
+  'a', 'o', 'e', 'i', 'u', 'ü', 'er',
+  'ai', 'ei', 'ao', 'ou', 'an', 'en', 'ang', 'eng', 'ong',
+  'ia', 'ie', 'iao', 'iu', 'ian', 'in', 'iang', 'ing', 'iong',
+  'ua', 'uo', 'uai', 'ui', 'uan', 'un', 'uang', 'ueng',
+  'ue', 'üe', 'üan', 'ün',
+]);
+
+const PINYIN_INITIALS_SORTED = [
+  'zh', 'ch', 'sh', 'b', 'p', 'm', 'f', 'd', 't', 'n', 'l',
+  'g', 'k', 'h', 'j', 'q', 'x', 'z', 'c', 's', 'r', 'y', 'w',
+];
+
+function splitPinyinWord(clean: string): string[] {
+  const parts: string[] = [];
+  let idx = 0;
+  while (idx < clean.length) {
+    let bestEnd = -1;
+    // Try initial + final
+    const matchedInit = PINYIN_INITIALS_SORTED.find((init) => clean.startsWith(init, idx)) ?? '';
+    const afterInit = idx + matchedInit.length;
+    for (let end = Math.min(clean.length, afterInit + 4); end > afterInit; end -= 1) {
+      const fin = clean.slice(afterInit, end);
+      if (VALID_FINALS.has(fin)) {
+        bestEnd = end;
+        break;
+      }
+    }
+    // Also try zero-initial if matchedInit gave nothing
+    if (bestEnd === -1 && matchedInit) {
+      for (let end = Math.min(clean.length, idx + 4); end > idx; end -= 1) {
+        const fin = clean.slice(idx, end);
+        if (VALID_FINALS.has(fin)) {
+          bestEnd = end;
+          break;
+        }
+      }
+    }
+    if (bestEnd === -1) {
+      // Cannot split cleanly; return remainder as single chunk
+      parts.push(clean.slice(idx));
+      break;
+    }
+    parts.push(clean.slice(idx, bestEnd));
+    idx = bestEnd;
+  }
+  return parts;
+}
+
 function stripPinyinTones(str: string): string {
   return str
     .toLowerCase()
@@ -159,12 +269,12 @@ function stripPinyinTones(str: string): string {
     .replace(/[īíǐì]/g, 'i')
     .replace(/[ōóǒò]/g, 'o')
     .replace(/[ūúǔù]/g, 'u')
-    .replace(/[ǖǘǚǜ]/g, 'ü');
+    .replace(/[ǖǘǚǜ]/g, 'ü')
+    .replace(/v/g, 'ü');
 }
 
-function convertSingleSyllable(raw: string): string {
-  const clean = stripPinyinTones(raw).replace(/[^a-zü]/g, '');
-  if (!clean) return raw;
+function convertAtomicSyllable(clean: string): string {
+  if (!clean) return '';
 
   // Special whole syllables
   if (clean === 'shi') return 'sư';
@@ -175,19 +285,36 @@ function convertSingleSyllable(raw: string): string {
   if (clean === 'ci') return 'xư';
   if (clean === 'si') return 'xư';
   if (clean === 'yi') return 'i';
+  if (clean === 'yin') return 'in';
+  if (clean === 'ying') return 'inh';
   if (clean === 'wu') return 'u';
   if (clean === 'yu') return 'duy';
+  if (clean === 'yun') return 'duyn';
   if (clean === 'yue') return 'duyê';
+  if (clean === 'yuan') return 'duyên';
+  if (clean === 'ye') return 'dê';
+  if (clean === 'you') return 'dâu';
   if (clean === 'wo') return 'ủa';
+  if (clean === 'wei') return 'uây';
+  if (clean === 'wen') return 'uân';
+  if (clean === 'weng') return 'uâng';
+  if (clean === 'er') return 'ơ';
 
+  let rawInit = '';
   let init = '';
   let rest = clean;
   for (const [py, vn] of INITIAL_MAP) {
     if (clean.startsWith(py)) {
+      rawInit = py;
       init = vn;
       rest = clean.slice(py.length);
       break;
     }
+  }
+
+  // Handle j/q/x/y + u (pronounced ü in Pinyin)
+  if ((rawInit === 'j' || rawInit === 'q' || rawInit === 'x' || rawInit === 'y') && UMLAUT_FINAL_MAP[rest]) {
+    return `${init}${UMLAUT_FINAL_MAP[rest]}`;
   }
 
   let finalVn = rest;
@@ -199,6 +326,30 @@ function convertSingleSyllable(raw: string): string {
   }
 
   return `${init}${finalVn}`;
+}
+
+function convertSingleSyllable(raw: string): string {
+  const clean = stripPinyinTones(raw).replace(/[^a-zü]/g, '');
+  if (!clean) return '';
+
+  let rest = clean;
+  for (const [py] of INITIAL_MAP) {
+    if (clean.startsWith(py)) {
+      rest = clean.slice(py.length);
+      break;
+    }
+  }
+
+  if (VALID_FINALS.has(rest) || clean === 'er') {
+    return convertAtomicSyllable(clean);
+  }
+
+  const syllables = splitPinyinWord(clean);
+  if (syllables.length > 1) {
+    return syllables.map((s) => convertAtomicSyllable(s)).join(' ');
+  }
+
+  return convertAtomicSyllable(clean);
 }
 
 export function getVietnameseReading(pinyin: string, _vocabId?: string): string {
@@ -213,7 +364,8 @@ export function getVietnameseReading(pinyin: string, _vocabId?: string): string 
   }
 
   return trimmed
-    .split(/\s+/)
+    .split(/[\s'’\-/]+/)
     .map((part) => convertSingleSyllable(part))
+    .filter(Boolean)
     .join(' ');
 }

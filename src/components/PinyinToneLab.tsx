@@ -8,7 +8,7 @@ import {
   TONES_DATA,
 } from '../data/pinyinData';
 import type { PinyinSound, ToneInfo } from '../types/learning';
-import type { BackBarAction, PinyinViewContext } from '../types/navigation';
+import type { PinyinToneLabProps, PinyinViewContext } from '../types/navigation';
 import { speakChinese, TONE_COLORS } from '../utils/speech';
 import { playFeedbackSound } from '../utils/soundFeedback';
 import { BackBar } from './BackBar';
@@ -102,19 +102,16 @@ const PINYIN_DRILL_BANK: DrillItem[] = [
   },
 ];
 
-interface PinyinToneLabProps {
-  speechRate: number;
-  backAction?: BackBarAction;
-  preservedContext?: PinyinViewContext;
-  onContextChange?: (ctx: PinyinViewContext) => void;
-}
-
 export const PinyinToneLab: React.FC<PinyinToneLabProps> = ({
   speechRate,
   backAction,
   preservedContext,
   onContextChange,
+  restoreToken,
+  onTrackActivity,
+  onLogMistake,
 }) => {
+  const [prevRestoreToken, setPrevRestoreToken] = useState(restoreToken);
   const [selectedTone, setSelectedTone] = useState<ToneInfo>(
     () => TONES_DATA.find((t) => t.tone === preservedContext?.selectedTone) ?? TONES_DATA[0]
   );
@@ -137,6 +134,24 @@ export const PinyinToneLab: React.FC<PinyinToneLabProps> = ({
   const [drillScore, setDrillScore] = useState({ correct: 0, total: 0 });
   const inspectorRef = useRef<HTMLDivElement>(null);
   const onContextChangeRef = useRef(onContextChange);
+
+  if (restoreToken !== prevRestoreToken) {
+    setPrevRestoreToken(restoreToken);
+    if (preservedContext) {
+      setSelectedTone(
+        TONES_DATA.find((t) => t.tone === preservedContext.selectedTone) ?? TONES_DATA[0]
+      );
+      setActiveSubTab(preservedContext.activeSubTab);
+      const allSounds = [...PINYIN_INITIALS, ...PINYIN_FINALS];
+      const found = allSounds.find((s) => s.symbol === preservedContext.activeSoundSymbol);
+      setActiveSound(
+        found ?? (preservedContext.activeSubTab === 'finals' ? PINYIN_FINALS[0] : PINYIN_INITIALS[0])
+      );
+      setDrillFilter(preservedContext.drillFilter);
+      setDrillIndex(preservedContext.drillIndex);
+      setDrillSelected(null);
+    }
+  }
 
   useEffect(() => {
     onContextChangeRef.current = onContextChange;
@@ -438,7 +453,7 @@ export const PinyinToneLab: React.FC<PinyinToneLabProps> = ({
             data-testid="pinyin-inspector-sticky"
             className={`lg:hidden sticky ${
               backAction
-                ? 'top-[calc(env(safe-area-inset-top)+61px)] z-10'
+                ? 'top-[calc(env(safe-area-inset-top)+var(--backbar-height,61px))] z-10'
                 : 'top-[env(safe-area-inset-top)] z-20'
             } -mx-4 sm:-mx-6 px-4 sm:px-6 py-2 bg-[#FBF9F5]/95 dark:bg-[#141210]/95 backdrop-blur-md border-b border-[#EAE3D5] dark:border-[#342F29] flex items-center justify-between gap-2.5 shadow-2xs`}
           >
@@ -529,7 +544,7 @@ export const PinyinToneLab: React.FC<PinyinToneLabProps> = ({
                   <span className="text-5xl font-extrabold font-mono text-[#C9372C] dark:text-[#F87171]">
                     {activeSound.symbol}
                   </span>
-                  <span className="text-sm font-mono text-[#8C8478] dark:text-[#B8B0A4]">IPA {activeSound.ipa}</span>
+                  <span className="text-sm font-mono text-[#6E675C] dark:text-[#A8A095]">IPA {activeSound.ipa}</span>
                 </div>
               </div>
               <SpeakButton
@@ -619,7 +634,7 @@ export const PinyinToneLab: React.FC<PinyinToneLabProps> = ({
                         <SpeakButton text={ex.hanzi} rate={speechRate} size="sm" />
                       </div>
                       <div className="space-y-0.5 text-xs">
-                        <div className="text-[#8C8478] dark:text-[#B8B0A4]">
+                        <div className="text-[#6E675C] dark:text-[#A8A095]">
                           Viết: <span className="font-mono">{ex.writtenPinyin}</span>
                         </div>
                         <div className="text-[#C9372C] dark:text-[#F87171] font-bold">
@@ -651,6 +666,18 @@ export const PinyinToneLab: React.FC<PinyinToneLabProps> = ({
           setDrillSelected(hanzi);
           const isCorrect = hanzi === currentDrill.targetHanzi;
           playFeedbackSound(isCorrect ? 'correct' : 'wrong');
+          if (isCorrect) {
+            onTrackActivity?.('pinyin_drills', 1);
+          } else {
+            onLogMistake?.({
+              kind: 'pinyin',
+              key: currentDrill.id,
+              hanzi: currentDrill.targetHanzi,
+              pinyin: currentDrill.targetPinyin,
+              prompt: currentDrill.promptLabel,
+              correctAnswer: `${currentDrill.targetHanzi} (${currentDrill.targetPinyin})`,
+            });
+          }
           setDrillScore((prev) => ({
             correct: prev.correct + (isCorrect ? 1 : 0),
             total: prev.total + 1,
@@ -696,7 +723,7 @@ export const PinyinToneLab: React.FC<PinyinToneLabProps> = ({
                   }}
                   className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
                     drillFilter === f.id
-                      ? 'bg-[#C9372C] text-white'
+                      ? 'bg-[#C9372C] dark:bg-[#DC4B40] text-white'
                       : 'bg-[#FAF6EE] dark:bg-[#26221D] text-[#5C574F] dark:text-[#B8B0A4] border border-[#E6DFD1] dark:border-[#342F29]'
                   }`}
                 >
@@ -713,7 +740,7 @@ export const PinyinToneLab: React.FC<PinyinToneLabProps> = ({
                 <button
                   type="button"
                   onClick={() => speakChinese(currentDrill.targetHanzi, speechRate)}
-                  className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-[#C9372C] text-white text-sm font-bold hover:bg-[#B02E24] transition-colors cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-[#C9372C] dark:bg-[#DC4B40] text-white text-sm font-bold hover:bg-[#B02E24] dark:hover:bg-[#E05C52] transition-colors cursor-pointer"
                 >
                   <Volume2 className="w-4 h-4" />
                   Nghe âm mẫu

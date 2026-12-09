@@ -16,33 +16,20 @@ import {
   Volume2,
 } from 'lucide-react';
 import { LESSONS_DATA } from '../data/lessonsData';
-import { VOCAB_BY_ID } from '../data/vocabData';
+import { VOCAB_BY_ID, VOCAB_DATA } from '../data/vocabData';
 import type {
   HskLevel,
-  LearningProgress,
   Lesson,
   ReadingViewMode,
   SentenceExercise,
-  UserPreferences,
 } from '../types/learning';
-import type { LessonsViewContext, PreservedViewProps } from '../types/navigation';
+import type { LessonsViewProps } from '../types/navigation';
 import { playFeedbackSound } from '../utils/soundFeedback';
 import { extractUniqueHanzi, speakChinese, stopSpeaking } from '../utils/speech';
 import { getVietnameseReading } from '../utils/vietnameseReading';
 import { BackBar } from './BackBar';
 import { SpeakButton, ToneHanzi, TonePinyin } from './ToneText';
 import { ViewModeSwitcher, VocabFlashcardDeck } from './ViewModeSwitcher';
-
-interface LessonsViewProps extends PreservedViewProps<LessonsViewContext> {
-  selectedLessonId: string | null;
-  onSelectLesson: (lessonId: string | null) => void;
-  progress: LearningProgress;
-  onToggleMasteredVocab: (vocabId: string) => void;
-  onMarkLessonCompleted: (lessonId: string) => void;
-  onAddXp: (xp: number) => void;
-  onOpenWritingChar: (char: string) => void;
-  onUpdatePreferences?: (patch: Partial<UserPreferences>) => void;
-}
 
 const GRAMMAR_BLOCK_STYLES = {
   vermilion:
@@ -59,7 +46,8 @@ const SentenceBuilderCard: React.FC<{
   exercise: SentenceExercise;
   speechRate: number;
   onCorrect: () => void;
-}> = ({ exercise, speechRate, onCorrect }) => {
+  onWrong?: () => void;
+}> = ({ exercise, speechRate, onCorrect, onWrong }) => {
   const shuffled = useMemo(() => {
     const items = exercise.tokens.map((text, idx) => ({ id: `${idx}-${text}`, text }));
     // Deterministic shuffle that avoids identical order
@@ -95,6 +83,7 @@ const SentenceBuilderCard: React.FC<{
     } else {
       setStatus('wrong');
       playFeedbackSound('wrong');
+      onWrong?.();
     }
   };
 
@@ -140,7 +129,7 @@ const SentenceBuilderCard: React.FC<{
         }`}
       >
         {pickedTokens.length === 0 ? (
-          <span className="text-xs text-[#9C9488] dark:text-[#9D9589] px-1">
+          <span className="text-xs text-[#6E675C] dark:text-[#A8A095] px-1">
             Nhấn vào các mảnh chữ bên dưới để ghép thành câu đúng...
           </span>
         ) : (
@@ -223,9 +212,12 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
   onAddXp,
   onOpenWritingChar,
   onUpdatePreferences,
+  onTrackActivity,
+  onLogMistake,
   backAction,
   preservedContext,
   onContextChange,
+  restoreToken,
 }) => {
   const [levelFilter, setLevelFilter] = useState<'ALL' | HskLevel>(
     preservedContext?.levelFilter ?? 'ALL',
@@ -239,6 +231,8 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
   const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>(
     preservedContext?.quizAnswers ?? {},
   );
+  const [awardedQuizIds, setAwardedQuizIds] = useState<Record<string, boolean>>({});
+  const [awardedSentenceIds, setAwardedSentenceIds] = useState<Record<string, boolean>>({});
   const [expandedVocabIds, setExpandedVocabIds] = useState<Record<string, boolean>>(
     preservedContext?.expandedVocabIds ?? {},
   );
@@ -258,12 +252,46 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
     preservedContext?.catalogScrollTop ?? 0,
   );
   const onContextChangeRef = useRef(onContextChange);
+  const prevRestoreTokenRef = useRef(restoreToken);
+  const skipNextContextEmitRef = useRef(false);
 
   useEffect(() => {
     onContextChangeRef.current = onContextChange;
   }, [onContextChange]);
 
   useEffect(() => {
+    if (restoreToken === undefined || restoreToken === prevRestoreTokenRef.current) {
+      return;
+    }
+    prevRestoreTokenRef.current = restoreToken;
+    skipNextContextEmitRef.current = true;
+
+    dialogueStopRef.current = true;
+    if (dialogueTimerRef.current !== null) {
+      window.clearTimeout(dialogueTimerRef.current);
+      dialogueTimerRef.current = null;
+    }
+    setPlayingDialogueIdx(null);
+    stopSpeaking();
+
+    setLevelFilter(preservedContext?.levelFilter ?? 'ALL');
+    setActiveLessonTab(preservedContext?.activeLessonTab ?? 'vocab');
+    setQuizAnswers(preservedContext?.quizAnswers ?? {});
+    setExpandedVocabIds(preservedContext?.expandedVocabIds ?? {});
+    setFlashcardState({
+      index: preservedContext?.flashcardIndex ?? 0,
+      flipped: preservedContext?.flashcardFlipped ?? false,
+      shuffled: preservedContext?.flashcardShuffled ?? false,
+      shuffleSeed: preservedContext?.flashcardShuffleSeed ?? 0,
+    });
+    setCatalogScrollTop(preservedContext?.catalogScrollTop ?? 0);
+  }, [restoreToken, preservedContext]);
+
+  useEffect(() => {
+    if (skipNextContextEmitRef.current) {
+      skipNextContextEmitRef.current = false;
+      return;
+    }
     onContextChangeRef.current?.({
       levelFilter,
       selectedLessonId,
@@ -394,8 +422,37 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
 
   // ==================== LESSON LIST CATALOG ====================
   if (!selectedLesson) {
+    const hsk1Lessons = LESSONS_DATA.filter((l) => l.level === 'HSK 1');
+    const hsk2Lessons = LESSONS_DATA.filter((l) => l.level === 'HSK 2');
+    const hsk3Lessons = LESSONS_DATA.filter((l) => l.level === 'HSK 3');
+
     const filteredLessons =
       levelFilter === 'ALL' ? LESSONS_DATA : LESSONS_DATA.filter((l) => l.level === levelFilter);
+
+    const scopeVocab =
+      levelFilter === 'ALL' ? VOCAB_DATA : VOCAB_DATA.filter((v) => v.level === levelFilter);
+    const completedInScope = filteredLessons.filter((l) =>
+      progress.completedLessonIds.includes(l.id),
+    ).length;
+    const masteredVocabInScope = scopeVocab.filter((v) =>
+      progress.masteredVocabIds.includes(v.id),
+    ).length;
+    const lessonProgressPct =
+      filteredLessons.length > 0
+        ? Math.round((completedInScope / filteredLessons.length) * 100)
+        : 0;
+    const nextLesson =
+      filteredLessons.find((l) => !progress.completedLessonIds.includes(l.id)) ??
+      filteredLessons[0];
+    const allCompletedInScope =
+      filteredLessons.length > 0 && completedInScope === filteredLessons.length;
+
+    const filterTabs: { id: 'ALL' | HskLevel; label: string }[] = [
+      { id: 'ALL', label: `Tất cả (${LESSONS_DATA.length})` },
+      { id: 'HSK 1', label: `HSK 1 (${hsk1Lessons.length} bài)` },
+      { id: 'HSK 2', label: `HSK 2 (${hsk2Lessons.length} bài)` },
+      { id: 'HSK 3', label: `HSK 3 (${hsk3Lessons.length} bài)` },
+    ];
 
     return (
       <div className="space-y-6">
@@ -407,10 +464,10 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
           />
         )}
 
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div>
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <div className="min-w-0">
             <span className="text-xs font-bold uppercase tracking-wider text-[#1D7A67] dark:text-[#34D399]">
-              Bước 3 · Chương trình bài bản
+              Bước 3 · Chương trình New HSK 1–3
             </span>
             <h2 className="text-2xl sm:text-3xl font-extrabold text-[#1C1B18] dark:text-[#F3EFE8] mt-1">
               Khóa học Tiếng Trung HSK 1 → HSK 3
@@ -421,21 +478,80 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
             </p>
           </div>
 
-          <div className="inline-flex p-1 rounded-xl bg-[#EFE9DD] dark:bg-[#26221D] border border-[#E2D9C8] dark:border-[#342F29] self-start">
-            {(['ALL', 'HSK 1', 'HSK 2', 'HSK 3'] as const).map((lvl) => (
+          <div
+            role="group"
+            aria-label="Lọc cấp độ HSK"
+            className="grid grid-cols-2 sm:inline-flex gap-1 p-1 rounded-xl bg-[#EFE9DD] dark:bg-[#26221D] border border-[#E2D9C8] dark:border-[#342F29] w-full sm:w-auto self-start shrink-0"
+          >
+            {filterTabs.map((tab) => (
               <button
-                key={lvl}
+                key={tab.id}
                 type="button"
-                onClick={() => setLevelFilter(lvl)}
-                className={`min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                  levelFilter === lvl
+                aria-pressed={levelFilter === tab.id}
+                onClick={() => setLevelFilter(tab.id)}
+                className={`min-h-[44px] px-3 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                  levelFilter === tab.id
                     ? 'bg-white dark:bg-[#1C1A17] text-[#C9372C] dark:text-[#F87171] shadow-xs'
                     : 'text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8]'
                 }`}
               >
-                {lvl === 'ALL' ? 'Tất cả' : lvl}
+                {tab.label}
               </button>
             ))}
+          </div>
+        </div>
+
+        {/* 3-Tier Level Progress Banner */}
+        <div
+          data-testid="level-progress-banner"
+          className="rounded-3xl bg-white dark:bg-[#1C1A17] border border-[#EAE3D5] dark:border-[#342F29] p-5 sm:p-6 shadow-2xs space-y-4"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#C9372C]/10 dark:bg-[#F87171]/15 text-[#C9372C] dark:text-[#F87171]">
+                  {levelFilter === 'ALL' ? 'Lộ trình New HSK 1–3' : `Lộ trình ${levelFilter}`}
+                </span>
+                <span className="text-xs font-semibold text-[#6E675C] dark:text-[#A8A095]">
+                  Tiến độ {lessonProgressPct}%
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[#3A3731] dark:text-[#E5DFD5]">
+                <span>
+                  Bài học hoàn thành:{' '}
+                  <strong className="text-[#1C1B18] dark:text-[#F3EFE8]">
+                    {completedInScope} / {filteredLessons.length} bài
+                  </strong>
+                </span>
+                <span>
+                  Từ vựng đã thuộc:{' '}
+                  <strong className="text-[#1D7A67] dark:text-[#34D399]">
+                    {masteredVocabInScope} / {scopeVocab.length} từ
+                  </strong>
+                </span>
+              </div>
+            </div>
+
+            {nextLesson && (
+              <button
+                type="button"
+                onClick={() => handleChangeLesson(nextLesson.id)}
+                className="shrink-0 inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl bg-[#C9372C] dark:bg-[#DC4B40] hover:bg-[#A62920] dark:hover:bg-[#E05C52] text-white text-xs sm:text-sm font-bold shadow-xs transition-colors cursor-pointer"
+              >
+                <span>
+                  {allCompletedInScope
+                    ? `Ôn lại Bài ${nextLesson.number} →`
+                    : `Học tiếp Bài ${nextLesson.number} →`}
+                </span>
+              </button>
+            )}
+          </div>
+
+          <div className="w-full h-2 rounded-full bg-[#EFE9DD] dark:bg-[#2A2621] overflow-hidden">
+            <div
+              className="h-full bg-[#1D7A67] dark:bg-[#34D399] rounded-full transition-all duration-300"
+              style={{ width: `${lessonProgressPct}%` }}
+            />
           </div>
         </div>
 
@@ -603,7 +719,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
       </div>
 
       {/* Lesson Workspace Tabs */}
-      <div className="flex flex-wrap gap-2 bg-[#EFE9DD] dark:bg-[#26221D] p-1.5 rounded-2xl border border-[#E2D9C8] dark:border-[#342F29]">
+      <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 bg-[#EFE9DD] dark:bg-[#26221D] p-1.5 rounded-2xl border border-[#E2D9C8] dark:border-[#342F29]">
         {[
           { id: 'vocab', label: `1. Từ vựng (${lessonVocabs.length})`, icon: BookOpen },
           { id: 'dialogue', label: `2. Hội thoại (${selectedLesson.dialogue.length} câu)`, icon: MessageSquare },
@@ -617,14 +733,14 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
               key={tab.id}
               type="button"
               onClick={() => setActiveLessonTab(tab.id as typeof activeLessonTab)}
-              className={`flex-1 min-w-[140px] min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+              className={`sm:flex-1 min-w-0 min-h-[44px] inline-flex items-center justify-center gap-2 px-3 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
                 active
                   ? 'bg-white dark:bg-[#1C1A17] text-[#C9372C] dark:text-[#F87171] shadow-xs'
                   : 'text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8]'
               }`}
             >
               <Icon className="w-4 h-4 shrink-0" />
-              <span>{tab.label}</span>
+              <span className="truncate">{tab.label}</span>
             </button>
           );
         })}
@@ -643,19 +759,38 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                 từ trong bài
               </span>
               {readingViewMode === 'list' && (
-                <span className="hidden sm:inline text-[#8C8478] dark:text-[#9D9589]">
+                <span className="hidden sm:inline text-[#6E675C] dark:text-[#A8A095]">
                   · Nhấn “Chi tiết” để mở chiết tự, mẹo nhớ & ví dụ
                 </span>
               )}
             </div>
 
-            <ViewModeSwitcher mode={readingViewMode} onChange={handleViewModeChange} />
+            <div className="flex flex-wrap items-center gap-2">
+              {onUpdatePreferences && (
+                <button
+                  type="button"
+                  aria-pressed={progress.preferences.showHanViet}
+                  onClick={() =>
+                    onUpdatePreferences({ showHanViet: !progress.preferences.showHanViet })
+                  }
+                  className={`inline-flex items-center justify-center min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                    progress.preferences.showHanViet
+                      ? 'bg-[#C9372C]/10 dark:bg-[#F87171]/15 text-[#C9372C] dark:text-[#F87171] border-[#C9372C]/30 dark:border-[#F87171]/35'
+                      : 'bg-[#FBF9F5] dark:bg-[#25221E] text-[#5C574F] dark:text-[#B8B0A4] border-[#E5DDD0] dark:border-[#342F29] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8]'
+                  }`}
+                >
+                  Hán-Việt
+                </button>
+              )}
+              <ViewModeSwitcher mode={readingViewMode} onChange={handleViewModeChange} />
+            </div>
           </div>
 
           {readingViewMode === 'flashcard' ? (
             <VocabFlashcardDeck
               items={lessonVocabs}
               preferences={progress.preferences}
+              showHanViet={progress.preferences.showHanViet}
               masteredVocabIds={progress.masteredVocabIds}
               onToggleMasteredVocab={onToggleMasteredVocab}
               onOpenWritingChar={onOpenWritingChar}
@@ -701,7 +836,15 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                           <span className="text-xs sm:text-sm font-semibold px-2.5 py-0.5 rounded-lg bg-[#E6F4F1] dark:bg-[#132E27] text-[#146353] dark:text-[#6EE7B7] border border-[#B4DFD5]/70 dark:border-[#245E4F]">
                             Đọc: {getVietnameseReading(vocab.pinyin, vocab.id)}
                           </span>
-                          <span className="text-xs sm:text-sm text-[#7A7368] dark:text-[#9D9589]">{vocab.partOfSpeech}</span>
+                          {progress.preferences.showHanViet && vocab.hanViet && (
+                            <span
+                              data-testid="lesson-hanviet-badge"
+                              className="text-xs font-semibold px-2.5 py-0.5 rounded-lg bg-[#F4EFE6] dark:bg-[#26221D] text-[#5C574F] dark:text-[#D5CEC3] border border-[#E5DDD0] dark:border-[#342F29]"
+                            >
+                              Hán-Việt: {vocab.hanViet}
+                            </span>
+                          )}
+                          <span className="text-xs sm:text-sm text-[#6E675C] dark:text-[#A8A095]">{vocab.partOfSpeech}</span>
                         </div>
                         <div className="text-base sm:text-lg font-bold text-[#1C1B18] dark:text-[#F3EFE8] leading-snug">
                           {vocab.meaning}
@@ -715,13 +858,16 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                         {firstChar && (
                           <button
                             type="button"
-                            onClick={() => onOpenWritingChar(firstChar)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onOpenWritingChar(firstChar);
+                            }}
                             title={`Tập viết chữ ${firstChar}`}
                             className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 py-2 rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] hover:bg-[#C9372C] dark:hover:bg-[#DC4B40] text-[#1C1B18] dark:text-[#F3EFE8] hover:text-white text-xs font-bold border border-[#E5DDD0] dark:border-[#342F29] transition-colors cursor-pointer"
                           >
                             <PenTool className="w-3.5 h-3.5 shrink-0" />
                             <span>
-                              Viết <span className="font-hanzi">{firstChar}</span>
+                              Tập viết <span className="font-hanzi">{firstChar}</span>
                             </span>
                           </button>
                         )}
@@ -796,7 +942,10 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                               <button
                                 key={ch}
                                 type="button"
-                                onClick={() => onOpenWritingChar(ch)}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onOpenWritingChar(ch);
+                                }}
                                 className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 py-2 rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] hover:bg-[#C9372C] dark:hover:bg-[#DC4B40] text-[#1C1B18] dark:text-[#F3EFE8] hover:text-white text-xs font-bold border border-[#E5DDD0] dark:border-[#342F29] transition-colors cursor-pointer"
                               >
                                 <PenTool className="w-3.5 h-3.5 shrink-0" />
@@ -866,7 +1015,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                     <div className="flex items-center justify-between gap-4 mb-1.5">
                       <div className="text-xs font-bold text-[#5C574F] dark:text-[#D5CEC3]">
                         {line.speaker}{' '}
-                        <span className="font-normal text-[#8C8478] dark:text-[#9D9589]">· {line.role}</span>
+                        <span className="font-normal text-[#6E675C] dark:text-[#A8A095]">· {line.role}</span>
                       </div>
                       <SpeakButton text={line.hanzi} rate={progress.preferences.speechRate} size="sm" />
                     </div>
@@ -921,7 +1070,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                         )}
                       </div>
                       {idx < g.pattern.length - 1 && (
-                        <span className="text-[#9C9488] dark:text-[#9D9589] font-bold text-sm">+</span>
+                        <span className="text-[#6E675C] dark:text-[#A8A095] font-bold text-sm">+</span>
                       )}
                     </React.Fragment>
                   ))}
@@ -976,7 +1125,21 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                 key={ex.id}
                 exercise={ex}
                 speechRate={progress.preferences.speechRate}
-                onCorrect={() => onAddXp(15)}
+                onCorrect={() => {
+                  if (!awardedSentenceIds[ex.id]) {
+                    setAwardedSentenceIds((prev) => ({ ...prev, [ex.id]: true }));
+                    onAddXp(15);
+                    onTrackActivity?.('quiz_correct', 1);
+                  }
+                }}
+                onWrong={() => {
+                  onLogMistake?.({
+                    kind: 'quiz',
+                    key: ex.id,
+                    prompt: ex.vietnamesePrompt,
+                    correctAnswer: ex.tokens.join(''),
+                  });
+                }}
               />
             ))}
           </div>
@@ -1095,7 +1258,21 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                           onClick={() => {
                             setQuizAnswers((prev) => ({ ...prev, [q.id]: idx }));
                             playFeedbackSound(isCorrect ? 'correct' : 'wrong');
-                            if (isCorrect) onAddXp(15);
+                            if (isCorrect) {
+                              if (!awardedQuizIds[q.id]) {
+                                setAwardedQuizIds((prev) => ({ ...prev, [q.id]: true }));
+                                onAddXp(15);
+                                onTrackActivity?.('quiz_correct', 1);
+                              }
+                            } else {
+                              onLogMistake?.({
+                                kind: 'quiz',
+                                key: q.id,
+                                hanzi: q.hanziDisplay ?? q.audioText,
+                                prompt: q.prompt,
+                                correctAnswer: q.options[q.correctIndex] ?? '',
+                              });
+                            }
                           }}
                           className={`min-h-[44px] p-3.5 rounded-xl border text-left text-sm transition-all cursor-pointer disabled:cursor-default ${style}`}
                         >

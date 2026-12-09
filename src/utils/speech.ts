@@ -1,10 +1,30 @@
 import type { ToneNumber } from '../types/learning';
 
 let cachedZhVoice: SpeechSynthesisVoice | null = null;
+let lastSpeechFailed = false;
+
+export interface SpeechStatus {
+  supported: boolean;
+  hasChineseVoice: boolean;
+  reason?: string;
+}
+
+const UNSUPPORTED_TTS_REASON = 'Thiết bị chưa bật giọng đọc zh-CN';
+
+function getAvailableVoices(): SpeechSynthesisVoice[] {
+  if (
+    typeof window === 'undefined' ||
+    !('speechSynthesis' in window) ||
+    typeof window.speechSynthesis?.getVoices !== 'function'
+  ) {
+    return [];
+  }
+  return window.speechSynthesis.getVoices();
+}
 
 function pickChineseVoice(): SpeechSynthesisVoice | null {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
-  const voices = window.speechSynthesis.getVoices();
+  const voices = getAvailableVoices();
   if (!voices.length) return cachedZhVoice;
 
   // Prefer high-quality Mandarin mainland voices
@@ -27,8 +47,41 @@ export function isSpeechSupported(): boolean {
   return typeof window !== 'undefined' && 'speechSynthesis' in window;
 }
 
+export function getSpeechStatus(): SpeechStatus {
+  if (!isSpeechSupported()) {
+    return {
+      supported: false,
+      hasChineseVoice: false,
+      reason: UNSUPPORTED_TTS_REASON,
+    };
+  }
+
+  const voices = getAvailableVoices();
+  const zhVoice = pickChineseVoice();
+  const hasChineseVoice = Boolean(zhVoice);
+
+  if (lastSpeechFailed || (voices.length > 0 && !hasChineseVoice) || !hasChineseVoice) {
+    return {
+      supported: true,
+      hasChineseVoice,
+      reason: UNSUPPORTED_TTS_REASON,
+    };
+  }
+
+  return {
+    supported: true,
+    hasChineseVoice: true,
+  };
+}
+
 export function speakChinese(text: string, rate = 0.85, onEnd?: () => void): boolean {
-  if (!isSpeechSupported() || !text.trim()) {
+  if (!isSpeechSupported()) {
+    lastSpeechFailed = true;
+    onEnd?.();
+    return false;
+  }
+
+  if (!text.trim()) {
     onEnd?.();
     return false;
   }
@@ -45,6 +98,8 @@ export function speakChinese(text: string, rate = 0.85, onEnd?: () => void): boo
       utterance.voice = voice;
     }
 
+    lastSpeechFailed = false;
+
     let settled = false;
     let fallbackTimer: number | undefined;
     const settle = () => {
@@ -54,9 +109,16 @@ export function speakChinese(text: string, rate = 0.85, onEnd?: () => void): boo
       onEnd?.();
     };
 
+    utterance.onend = () => {
+      lastSpeechFailed = false;
+      settle();
+    };
+    utterance.onerror = () => {
+      lastSpeechFailed = true;
+      settle();
+    };
+
     if (onEnd) {
-      utterance.onend = settle;
-      utterance.onerror = settle;
       // Safety fallback for iOS WKWebView where speechSynthesis.onend occasionally stalls
       const estimatedMs = Math.max(2500, Math.round((text.length * 420) / utterance.rate) + 1500);
       fallbackTimer = window.setTimeout(settle, estimatedMs);
@@ -65,6 +127,7 @@ export function speakChinese(text: string, rate = 0.85, onEnd?: () => void): boo
     window.speechSynthesis.speak(utterance);
     return true;
   } catch {
+    lastSpeechFailed = true;
     onEnd?.();
     return false;
   }

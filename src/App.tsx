@@ -7,6 +7,7 @@ import { HskMockTestView } from './components/HskMockTestView';
 import { LessonsView } from './components/LessonsView';
 import { PinyinToneLab } from './components/PinyinToneLab';
 import { PracticeArena } from './components/PracticeArena';
+import { QuickLookupModal } from './components/QuickLookupModal';
 import { RadicalsView } from './components/RadicalsView';
 import { ReadingView } from './components/ReadingView';
 import { WritingStudio } from './components/WritingStudio';
@@ -170,6 +171,8 @@ function readRouteFromHash(): AppRoute {
 export function App() {
   const {
     progress,
+    dailyQuests,
+    weeklyQuests,
     addXp,
     toggleMasteredVocab,
     toggleSavedVocab,
@@ -180,6 +183,11 @@ export function App() {
     recordHskScore,
     setDailyGoalXp,
     updatePreferences,
+    claimQuestReward,
+    recordQuestActivity,
+    logMistake,
+    clearMistake,
+    clearAllMistakes,
     exportProgressJson,
     importProgressJson,
   } = useLearningProgress();
@@ -189,11 +197,13 @@ export function App() {
   const [selectedLessonId, setSelectedLessonIdState] = useState<string | null>(initialRoute.lessonId);
   const [selectedReadingId, setSelectedReadingIdState] = useState<string | null>(initialRoute.readingId);
   const [writingChar, setWritingChar] = useState<string>(initialRoute.char ?? '好');
+  const [quickLookupOpen, setQuickLookupOpen] = useState(false);
 
   const routeRef = useRef<AppRoute>(initialRoute);
   const writingCharRef = useRef<string>(initialRoute.char ?? '好');
   const viewSnapshotsRef = useRef<ViewContextStore>({});
   const [restoredSnapshots, setRestoredSnapshots] = useState<ViewContextStore>({});
+  const [restoreToken, setRestoreToken] = useState(0);
   const [navStack, setNavStack] = useState<NavStackEntry[]>([]);
   const navStackRef = useRef<NavStackEntry[]>([]);
   const readingCatalogScrollTopRef = useRef<number>(0);
@@ -212,6 +222,18 @@ export function App() {
   // Notify CapacitorUpdater that the current bundle booted cleanly
   useEffect(() => {
     void initOtaUpdater();
+  }, []);
+
+  // Global Ctrl/Cmd+K shortcut for Quick Lookup Modal
+  useEffect(() => {
+    const handleGlobalKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setQuickLookupOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleGlobalKeyDown);
+    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
   }, []);
 
   // Sync with browser Back / Forward & iOS edge-swipe popstate
@@ -248,6 +270,7 @@ export function App() {
 
         viewSnapshotsRef.current = cloneSnapshots(entry.snapshot);
         setRestoredSnapshots(cloneSnapshots(entry.snapshot));
+        setRestoreToken((prev) => prev + 1);
 
         const entryRoute: AppRoute = {
           tab: entry.tab,
@@ -263,6 +286,7 @@ export function App() {
       }
 
       const route: AppRoute = stateRoute ?? readRouteFromHash();
+      setRestoreToken((prev) => prev + 1);
       applyRouteState(route);
       setScrollTop(0);
     };
@@ -425,6 +449,7 @@ export function App() {
 
       viewSnapshotsRef.current = cloneSnapshots(top.snapshot);
       setRestoredSnapshots(cloneSnapshots(top.snapshot));
+      setRestoreToken((prev) => prev + 1);
 
       const restoredRoute: AppRoute = {
         tab: top.tab,
@@ -618,6 +643,10 @@ export function App() {
     [handleTabChange, pushNavigate],
   );
 
+  const handleTrackQuickLookup = useCallback(() => {
+    recordQuestActivity('dict_lookups', 1);
+  }, [recordQuestActivity]);
+
   const topStackEntry = navStack[navStack.length - 1];
   const currentBackAction: BackBarAction | undefined = topStackEntry
     ? {
@@ -636,10 +665,14 @@ export function App() {
       totalVocab={VOCAB_DATA.length}
       preferences={progress.preferences}
       onUpdatePreferences={updatePreferences}
+      onOpenQuickLookup={() => setQuickLookupOpen(true)}
     >
       {activeTab === 'dashboard' && (
         <DashboardView
           progress={progress}
+          dailyQuests={dailyQuests}
+          weeklyQuests={weeklyQuests}
+          onClaimQuest={claimQuestReward}
           onNavigate={handleDashboardNavigate}
           onOpenLesson={handleOpenLesson}
           onOpenWritingChar={handleOpenWritingChar}
@@ -655,6 +688,9 @@ export function App() {
           backAction={currentBackAction}
           preservedContext={restoredSnapshots.pinyin}
           onContextChange={handlePinyinContextChange}
+          restoreToken={restoreToken}
+          onTrackActivity={recordQuestActivity}
+          onLogMistake={logMistake}
         />
       )}
 
@@ -667,6 +703,7 @@ export function App() {
           backAction={currentBackAction}
           preservedContext={restoredSnapshots.radicals}
           onContextChange={handleRadicalsContextChange}
+          restoreToken={restoreToken}
         />
       )}
 
@@ -690,6 +727,9 @@ export function App() {
           backAction={currentBackAction}
           preservedContext={restoredSnapshots.lessons}
           onContextChange={handleLessonsContextChange}
+          restoreToken={restoreToken}
+          onTrackActivity={recordQuestActivity}
+          onLogMistake={logMistake}
         />
       )}
 
@@ -706,6 +746,9 @@ export function App() {
           backAction={currentBackAction}
           preservedContext={restoredSnapshots.reading}
           onContextChange={handleReadingContextChange}
+          restoreToken={restoreToken}
+          onTrackActivity={recordQuestActivity}
+          onLogMistake={logMistake}
         />
       )}
 
@@ -741,6 +784,11 @@ export function App() {
           backAction={currentBackAction}
           preservedContext={restoredSnapshots.practice}
           onContextChange={handlePracticeContextChange}
+          restoreToken={restoreToken}
+          onTrackActivity={recordQuestActivity}
+          onLogMistake={logMistake}
+          onClearMistake={clearMistake}
+          onClearAllMistakes={clearAllMistakes}
         />
       )}
 
@@ -749,6 +797,7 @@ export function App() {
           progress={progress}
           onRecordHskScore={recordHskScore}
           backAction={currentBackAction}
+          onLogMistake={logMistake}
         />
       )}
 
@@ -763,8 +812,19 @@ export function App() {
           backAction={currentBackAction}
           preservedContext={restoredSnapshots.dictionary}
           onContextChange={handleDictionaryContextChange}
+          restoreToken={restoreToken}
+          onTrackActivity={recordQuestActivity}
         />
       )}
+
+      <QuickLookupModal
+        open={quickLookupOpen}
+        onClose={() => setQuickLookupOpen(false)}
+        preferences={progress.preferences}
+        onOpenWritingChar={handleOpenWritingChar}
+        onOpenLesson={handleOpenLesson}
+        onTrackLookup={handleTrackQuickLookup}
+      />
     </AppShell>
   );
 }

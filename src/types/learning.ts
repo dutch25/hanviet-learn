@@ -213,7 +213,76 @@ export interface UserPreferences {
   readingViewMode: ReadingViewMode;
 }
 
+export type QuestMetric =
+  | 'xp'
+  | 'srs_reviews'
+  | 'vocab_mastered'
+  | 'lessons_completed'
+  | 'readings_completed'
+  | 'hanzi_practiced'
+  | 'pinyin_drills'
+  | 'quiz_correct'
+  | 'mock_tests'
+  | 'dict_lookups';
+
+export type QuestScope = 'daily' | 'weekly';
+
+export interface QuestTemplate {
+  id: string;
+  scope: QuestScope;
+  category: string;
+  metric: QuestMetric;
+  title: string;
+  description: string;
+  target: number;
+  rewardXp: number;
+  targetTab: NavTab;
+}
+
+export interface QuestProgressItem extends QuestTemplate {
+  current: number;
+  completed: boolean;
+  claimed: boolean;
+}
+
+export interface QuestPeriodState {
+  periodKey: string;
+  counters: Partial<Record<QuestMetric, number>>;
+  claimedIds: string[];
+  rewardedVocabIds?: string[];
+}
+
+export interface QuestState {
+  daily: QuestPeriodState;
+  weekly: QuestPeriodState;
+}
+
+export type MistakeKind = 'vocab' | 'quiz' | 'pinyin';
+
+export interface MistakeInput {
+  kind: MistakeKind;
+  key: string;
+  hanzi?: string;
+  pinyin?: string;
+  meaning?: string;
+  prompt: string;
+  correctAnswer: string;
+}
+
+export interface MistakeEntry {
+  id: string;
+  kind: MistakeKind;
+  hanzi?: string;
+  pinyin?: string;
+  meaning?: string;
+  prompt: string;
+  correctAnswer: string;
+  wrongCount: number;
+  lastMissedAt: number;
+}
+
 export interface LearningProgress {
+  curriculumSchemaVersion?: number;
   xp: number;
   streakDays: number;
   lastActiveDate: string; // YYYY-MM-DD
@@ -232,6 +301,8 @@ export interface LearningProgress {
     readingsToday: number;
     practiceToday: number;
   };
+  questState?: QuestState;
+  mistakes?: MistakeEntry[];
   practicedHanzi: string[];
   srs: Record<string, SrsCardState>;
   preferences: UserPreferences;

@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, ChevronDown, ChevronUp, PenTool, Search, Star, X } from 'lucide-react';
 import { VOCAB_DATA } from '../data/vocabData';
-import type { HskLevel, LearningProgress, ReadingViewMode, UserPreferences, VocabItem } from '../types/learning';
-import type { DictionaryViewContext, PreservedViewProps } from '../types/navigation';
+import type { HskLevel, ReadingViewMode, VocabItem } from '../types/learning';
+import type { DictionaryViewProps } from '../types/navigation';
 import { extractUniqueHanzi, stripDiacritics } from '../utils/speech';
 import { getVietnameseReading } from '../utils/vietnameseReading';
 import { BackBar } from './BackBar';
@@ -62,15 +62,6 @@ function matchesRadical(item: VocabItem, radicalChar: string): boolean {
   });
 }
 
-interface DictionaryViewProps extends PreservedViewProps<DictionaryViewContext> {
-  progress: LearningProgress;
-  onToggleMasteredVocab: (vocabId: string) => void;
-  onToggleSavedVocab?: (vocabId: string) => void;
-  onOpenWritingChar: (char: string) => void;
-  onOpenLesson: (lessonId: string) => void;
-  onUpdatePreferences?: (patch: Partial<UserPreferences>) => void;
-}
-
 export const DictionaryView: React.FC<DictionaryViewProps> = ({
   progress,
   onToggleMasteredVocab,
@@ -78,9 +69,11 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
   onOpenWritingChar,
   onOpenLesson,
   onUpdatePreferences,
+  onTrackActivity,
   backAction,
   preservedContext,
   onContextChange,
+  restoreToken,
 }) => {
   const [query, setQuery] = useState(preservedContext?.query ?? '');
   const [levelFilter, setLevelFilter] = useState<'ALL' | HskLevel>(
@@ -96,9 +89,44 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
     }
   });
 
+  const lastTrackedQueryRef = useRef<string>((preservedContext?.query ?? '').trim());
+  const onTrackActivityRef = useRef(onTrackActivity);
+  useEffect(() => {
+    onTrackActivityRef.current = onTrackActivity;
+  }, [onTrackActivity]);
+
+  const trackLookupTerm = (term: string) => {
+    const clean = term.trim();
+    if (!clean) {
+      lastTrackedQueryRef.current = '';
+      return;
+    }
+    if (clean !== lastTrackedQueryRef.current) {
+      lastTrackedQueryRef.current = clean;
+      onTrackActivityRef.current?.('dict_lookups', 1);
+    }
+  };
+
+  useEffect(() => {
+    const clean = query.trim();
+    if (!clean) {
+      lastTrackedQueryRef.current = '';
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      if (clean !== lastTrackedQueryRef.current) {
+        lastTrackedQueryRef.current = clean;
+        onTrackActivityRef.current?.('dict_lookups', 1);
+      }
+    }, 600);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+
   const recordSearch = (term: string) => {
     const clean = term.trim();
-    if (!clean || clean.length < 2) return;
+    if (!clean) return;
+    trackLookupTerm(clean);
+    if (clean.length < 2) return;
     setRecentQueries((prev) => {
       const next = [clean, ...prev.filter((x) => x !== clean)].slice(0, 6);
       try {
@@ -132,11 +160,41 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
   });
 
   const onContextChangeRef = useRef(onContextChange);
+  const prevRestoreTokenRef = useRef(restoreToken);
+  const skipNextContextEmitRef = useRef(false);
+
   useEffect(() => {
     onContextChangeRef.current = onContextChange;
   }, [onContextChange]);
 
   useEffect(() => {
+    if (restoreToken === undefined || restoreToken === prevRestoreTokenRef.current) {
+      return;
+    }
+    prevRestoreTokenRef.current = restoreToken;
+    skipNextContextEmitRef.current = true;
+
+    const restoredQuery = preservedContext?.query ?? '';
+    lastTrackedQueryRef.current = restoredQuery.trim();
+    setQuery(restoredQuery);
+    setLevelFilter(preservedContext?.levelFilter ?? 'ALL');
+    setSavedOnly(preservedContext?.savedOnly ?? false);
+    setSelectedRadical(preservedContext?.selectedRadical ?? null);
+    setShowRadicalPicker(preservedContext?.showRadicalPicker ?? false);
+    setExpandedIds(preservedContext?.expandedIds ?? {});
+    setFlashcardState({
+      index: preservedContext?.flashcardIndex ?? 0,
+      flipped: preservedContext?.flashcardFlipped ?? false,
+      shuffled: preservedContext?.flashcardShuffled ?? false,
+      shuffleSeed: preservedContext?.flashcardShuffleSeed ?? 0,
+    });
+  }, [restoreToken, preservedContext]);
+
+  useEffect(() => {
+    if (skipNextContextEmitRef.current) {
+      skipNextContextEmitRef.current = false;
+      return;
+    }
     onContextChangeRef.current?.({
       query,
       levelFilter,
@@ -243,7 +301,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
       {/* Search Bar & Filters */}
       <div className="flex flex-col sm:flex-row gap-3">
         <div className="relative flex-1">
-          <Search className="w-4.5 h-4.5 text-[#8C8478] dark:text-[#9D9589] absolute left-4 top-1/2 -translate-y-1/2" />
+          <Search className="w-4.5 h-4.5 text-[#6E675C] dark:text-[#A8A095] absolute left-4 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={query}
@@ -253,13 +311,13 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
               if (e.key === 'Enter') recordSearch(query);
             }}
             placeholder="Tìm theo chữ Hán, Pinyin (vd: xie xie), Hán-Việt hoặc nghĩa tiếng Việt..."
-            className="w-full min-h-[44px] pl-11 pr-12 py-3 rounded-2xl bg-white dark:bg-[#1C1A17] border border-[#DCD2C0] dark:border-[#3A352E] text-base sm:text-sm text-[#1C1B18] dark:text-[#F3EFE8] placeholder:text-[#8C8478] dark:placeholder:text-[#7E766B] focus:outline-none focus:border-[#C9372C] dark:focus:border-[#F87171] shadow-2xs"
+            className="w-full min-h-[44px] pl-11 pr-12 py-3 rounded-2xl bg-white dark:bg-[#1C1A17] border border-[#DCD2C0] dark:border-[#3A352E] text-base sm:text-sm text-[#1C1B18] dark:text-[#F3EFE8] placeholder:text-[#6E675C] dark:placeholder:text-[#A8A095] focus:outline-none focus:border-[#C9372C] dark:focus:border-[#F87171] shadow-2xs"
           />
           {query && (
             <button
               type="button"
               onClick={() => setQuery('')}
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[#8C8478] dark:text-[#9D9589] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8] hover:bg-[#F4EFE6] dark:hover:bg-[#26221D] cursor-pointer transition-colors"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-[#6E675C] dark:text-[#A8A095] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8] hover:bg-[#F4EFE6] dark:hover:bg-[#26221D] cursor-pointer transition-colors"
               aria-label="Xóa từ khóa"
             >
               <X className="w-4 h-4" />
@@ -267,13 +325,13 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
           )}
         </div>
 
-        <div className="inline-flex p-1 rounded-2xl bg-[#EFE9DD] dark:bg-[#26221D] border border-[#E2D9C8] dark:border-[#342F29] self-start sm:self-auto">
+        <div className="grid grid-cols-4 sm:inline-flex gap-1 p-1 rounded-2xl bg-[#EFE9DD] dark:bg-[#26221D] border border-[#E2D9C8] dark:border-[#342F29] w-full sm:w-auto self-start sm:self-auto">
           {(['ALL', 'HSK 1', 'HSK 2', 'HSK 3'] as const).map((lvl) => (
             <button
               key={lvl}
               type="button"
               onClick={() => setLevelFilter(lvl)}
-              className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition-colors ${
+              className={`min-h-[44px] px-2.5 sm:px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer transition-colors ${
                 levelFilter === lvl
                   ? 'bg-white dark:bg-[#1C1A17] text-[#C9372C] dark:text-[#F87171] shadow-xs'
                   : 'text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8]'
@@ -288,12 +346,15 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
       {/* Filter Status & R2 View Switcher */}
       {recentQueries.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-[#7A7368] dark:text-[#9D9589] font-medium mr-1">Tìm nhanh:</span>
+          <span className="text-[#6E675C] dark:text-[#A8A095] font-medium mr-1">Tìm nhanh:</span>
           {recentQueries.map((term) => (
             <button
               key={term}
               type="button"
-              onClick={() => setQuery(term)}
+              onClick={() => {
+                setQuery(term);
+                trackLookupTerm(term);
+              }}
               className="min-h-[44px] px-3.5 py-2 rounded-full bg-[#F4EFE6] dark:bg-[#26221D] border border-[#E5DDD0] dark:border-[#342F29] text-[#3A3731] dark:text-[#E5DFD5] hover:border-[#C9372C]/50 cursor-pointer transition-colors"
             >
               {term}
@@ -308,20 +369,18 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
             Hiển thị <strong className="text-[#1C1B18] dark:text-[#F3EFE8]">{results.length}</strong> /{' '}
             {VOCAB_DATA.length} mục từ
           </div>
-          {onToggleSavedVocab && (
-            <button
-              type="button"
-              onClick={() => setSavedOnly((v) => !v)}
-              className={`inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
-                savedOnly
-                  ? 'bg-[#FEF3C7] dark:bg-[#2E2513] text-[#9A630E] dark:text-[#FDE68A] border-[#F5DFA6] dark:border-[#6B501B]'
-                  : 'bg-[#FBF9F5] dark:bg-[#25221E] text-[#5C574F] dark:text-[#B8B0A4] border-[#E5DDD0] dark:border-[#342F29]'
-              }`}
-            >
-              <Star className={`w-3.5 h-3.5 shrink-0 ${savedOnly ? 'fill-current' : ''}`} />
-              <span>Sổ tay ({progress.savedVocabIds.length})</span>
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => setSavedOnly((v) => !v)}
+            className={`inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+              savedOnly
+                ? 'bg-[#FEF3C7] dark:bg-[#2E2513] text-[#9A630E] dark:text-[#FDE68A] border-[#F5DFA6] dark:border-[#6B501B]'
+                : 'bg-[#FBF9F5] dark:bg-[#25221E] text-[#5C574F] dark:text-[#B8B0A4] border-[#E5DDD0] dark:border-[#342F29]'
+            }`}
+          >
+            <Star className={`w-3.5 h-3.5 shrink-0 ${savedOnly ? 'fill-current' : ''}`} />
+            <span>Sổ tay ({progress.savedVocabIds.length})</span>
+          </button>
           <button
             type="button"
             onClick={() => setShowRadicalPicker((v) => !v)}
@@ -355,6 +414,22 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
               <X className="w-3.5 h-3.5 shrink-0" />
             </button>
           )}
+          {onUpdatePreferences && (
+            <button
+              type="button"
+              aria-pressed={progress.preferences.showHanViet}
+              onClick={() =>
+                onUpdatePreferences({ showHanViet: !progress.preferences.showHanViet })
+              }
+              className={`inline-flex items-center justify-center min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+                progress.preferences.showHanViet
+                  ? 'bg-[#C9372C]/10 dark:bg-[#F87171]/15 text-[#C9372C] dark:text-[#F87171] border-[#C9372C]/30 dark:border-[#F87171]/35'
+                  : 'bg-[#FBF9F5] dark:bg-[#25221E] text-[#5C574F] dark:text-[#B8B0A4] border-[#E5DDD0] dark:border-[#342F29] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8]'
+              }`}
+            >
+              Hán-Việt
+            </button>
+          )}
         </div>
 
         <ViewModeSwitcher mode={readingViewMode} onChange={handleViewModeChange} />
@@ -362,14 +437,18 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
 
       {showRadicalPicker && (
         <div className="bg-white dark:bg-[#1C1A17] border border-[#EAE3D5] dark:border-[#342F29] rounded-2xl p-3.5 flex flex-wrap items-center gap-2">
-          <span className="text-xs font-bold text-[#7A7368] dark:text-[#9D9589] mr-1">Chọn bộ thủ:</span>
+          <span className="text-xs font-bold text-[#6E675C] dark:text-[#A8A095] mr-1">Chọn bộ thủ:</span>
           {RADICAL_FILTERS.map((rad) => (
             <button
               key={rad.char}
               type="button"
               aria-pressed={selectedRadical === rad.char}
               onClick={() => {
-                setSelectedRadical((prev) => (prev === rad.char ? null : rad.char));
+                const next = selectedRadical === rad.char ? null : rad.char;
+                setSelectedRadical(next);
+                if (next !== null) {
+                  onTrackActivityRef.current?.('dict_lookups', 1);
+                }
               }}
               className={`inline-flex items-center gap-1 min-h-[44px] min-w-[44px] px-3 py-2 rounded-xl text-xs font-semibold border cursor-pointer transition-colors ${
                 selectedRadical === rad.char
@@ -422,6 +501,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
         <VocabFlashcardDeck
           items={results}
           preferences={progress.preferences}
+          showHanViet={progress.preferences.showHanViet}
           masteredVocabIds={progress.masteredVocabIds}
           onToggleMasteredVocab={onToggleMasteredVocab}
           onOpenWritingChar={onOpenWritingChar}
@@ -468,10 +548,18 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                       <span className="text-xs sm:text-sm font-semibold px-2.5 py-0.5 rounded-lg bg-[#E6F4F1] dark:bg-[#132E27] text-[#146353] dark:text-[#6EE7B7] border border-[#B4DFD5]/70 dark:border-[#245E4F]">
                         Đọc: {getVietnameseReading(item.pinyin, item.id)}
                       </span>
+                      {progress.preferences.showHanViet && item.hanViet && (
+                        <span
+                          data-testid="dictionary-hanviet-badge"
+                          className="text-xs font-semibold px-2.5 py-0.5 rounded-lg bg-[#F4EFE6] dark:bg-[#26221D] text-[#5C574F] dark:text-[#D5CEC3] border border-[#E5DDD0] dark:border-[#342F29]"
+                        >
+                          Hán-Việt: {item.hanViet}
+                        </span>
+                      )}
                       <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-[#F4EFE6] dark:bg-[#26221D] text-[#5C574F] dark:text-[#B8B0A4]">
                         {item.level}
                       </span>
-                      <span className="hidden md:inline text-xs sm:text-sm text-[#7A7368] dark:text-[#9D9589]">
+                      <span className="hidden md:inline text-xs sm:text-sm text-[#6E675C] dark:text-[#A8A095]">
                         {item.partOfSpeech}
                       </span>
                     </div>
@@ -487,44 +575,45 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                     {firstChar && (
                       <button
                         type="button"
-                        onClick={() => onOpenWritingChar(firstChar)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onOpenWritingChar(firstChar);
+                        }}
                         className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 py-2 rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] hover:bg-[#C9372C] dark:hover:bg-[#DC4B40] text-[#1C1B18] dark:text-[#F3EFE8] hover:text-white text-xs font-bold border border-[#E5DDD0] dark:border-[#342F29] transition-colors cursor-pointer"
                         title={`Tập viết chữ ${firstChar}`}
                       >
                         <PenTool className="w-3.5 h-3.5 shrink-0" />
                         <span>
-                          Viết <span className="font-hanzi">{firstChar}</span>
+                          Tập viết <span className="font-hanzi">{firstChar}</span>
                         </span>
                       </button>
                     )}
 
-                    {onToggleSavedVocab && (
-                      <button
-                        type="button"
-                        onClick={() => onToggleSavedVocab(item.id)}
-                        aria-label={
-                          progress.savedVocabIds.includes(item.id)
-                            ? `Bỏ ${item.hanzi} khỏi Sổ tay`
-                            : `Lưu ${item.hanzi} vào Sổ tay`
-                        }
-                        title={
-                          progress.savedVocabIds.includes(item.id)
-                            ? 'Bỏ khỏi Sổ tay'
-                            : 'Lưu vào Sổ tay cá nhân'
-                        }
-                        className={`inline-flex items-center justify-center min-w-[44px] min-h-[44px] p-2 rounded-xl border transition-colors cursor-pointer ${
-                          progress.savedVocabIds.includes(item.id)
-                            ? 'bg-[#FEF3C7] dark:bg-[#2E2513] text-[#D97706] dark:text-[#FBBF24] border-[#F5DFA6] dark:border-[#6B501B]'
-                            : 'bg-[#FBF9F5] dark:bg-[#25221E] text-[#8C8478] dark:text-[#9D9589] border-[#E5DDD0] dark:border-[#342F29] hover:text-[#D97706]'
+                    <button
+                      type="button"
+                      onClick={() => onToggleSavedVocab(item.id)}
+                      aria-label={
+                        progress.savedVocabIds.includes(item.id)
+                          ? `Bỏ ${item.hanzi} khỏi Sổ tay`
+                          : `Lưu ${item.hanzi} vào Sổ tay`
+                      }
+                      title={
+                        progress.savedVocabIds.includes(item.id)
+                          ? 'Bỏ khỏi Sổ tay'
+                          : 'Lưu vào Sổ tay cá nhân'
+                      }
+                      className={`inline-flex items-center justify-center min-w-[44px] min-h-[44px] p-2 rounded-xl border transition-colors cursor-pointer ${
+                        progress.savedVocabIds.includes(item.id)
+                          ? 'bg-[#FEF3C7] dark:bg-[#2E2513] text-[#D97706] dark:text-[#FBBF24] border-[#F5DFA6] dark:border-[#6B501B]'
+                          : 'bg-[#FBF9F5] dark:bg-[#25221E] text-[#6E675C] dark:text-[#A8A095] border-[#E5DDD0] dark:border-[#342F29] hover:text-[#D97706]'
+                      }`}
+                    >
+                      <Star
+                        className={`w-4 h-4 ${
+                          progress.savedVocabIds.includes(item.id) ? 'fill-current' : ''
                         }`}
-                      >
-                        <Star
-                          className={`w-4 h-4 ${
-                            progress.savedVocabIds.includes(item.id) ? 'fill-current' : ''
-                          }`}
-                        />
-                      </button>
-                    )}
+                      />
+                    </button>
 
                     <button
                       type="button"
@@ -610,7 +699,10 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                           <button
                             key={ch}
                             type="button"
-                            onClick={() => onOpenWritingChar(ch)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onOpenWritingChar(ch);
+                            }}
                             className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 py-2 rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] hover:bg-[#C9372C] dark:hover:bg-[#DC4B40] text-[#1C1B18] dark:text-[#F3EFE8] hover:text-white text-xs font-bold border border-[#E5DDD0] dark:border-[#342F29] transition-colors cursor-pointer"
                           >
                             <PenTool className="w-3.5 h-3.5 shrink-0" />

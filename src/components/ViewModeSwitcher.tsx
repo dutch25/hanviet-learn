@@ -69,6 +69,7 @@ export const ViewModeSwitcher: React.FC<ViewModeSwitcherProps> = ({
 interface VocabFlashcardDeckProps {
   items: VocabItem[];
   preferences: UserPreferences;
+  showHanViet?: boolean;
   masteredVocabIds: string[];
   onToggleMasteredVocab: (vocabId: string) => void;
   onOpenWritingChar: (char: string) => void;
@@ -88,6 +89,7 @@ interface VocabFlashcardDeckProps {
 export const VocabFlashcardDeck: React.FC<VocabFlashcardDeckProps> = ({
   items,
   preferences,
+  showHanViet,
   masteredVocabIds,
   onToggleMasteredVocab,
   onOpenWritingChar,
@@ -118,6 +120,7 @@ export const VocabFlashcardDeck: React.FC<VocabFlashcardDeckProps> = ({
       key={itemsSignature}
       items={items}
       preferences={preferences}
+      showHanViet={showHanViet}
       masteredVocabIds={masteredVocabIds}
       onToggleMasteredVocab={onToggleMasteredVocab}
       onOpenWritingChar={onOpenWritingChar}
@@ -134,6 +137,7 @@ export const VocabFlashcardDeck: React.FC<VocabFlashcardDeckProps> = ({
 const VocabFlashcardDeckInner: React.FC<VocabFlashcardDeckProps> = ({
   items,
   preferences,
+  showHanViet,
   masteredVocabIds,
   onToggleMasteredVocab,
   onOpenWritingChar,
@@ -267,6 +271,7 @@ const VocabFlashcardDeckInner: React.FC<VocabFlashcardDeckProps> = ({
   const isMastered = masteredVocabIds.includes(currentCard.id);
   const chars = extractUniqueHanzi(currentCard.hanzi);
   const progressPct = Math.round(((safeIndex + 1) / total) * 100);
+  const shouldShowHanViet = showHanViet ?? preferences.showHanViet;
 
   return (
     <div className="max-w-2xl mx-auto space-y-4">
@@ -331,7 +336,7 @@ const VocabFlashcardDeckInner: React.FC<VocabFlashcardDeckProps> = ({
               flipped ? 'pointer-events-none' : ''
             }`}
           >
-            <div className="w-full flex items-center justify-between gap-2.5">
+            <div className="w-full flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-[#F4EFE6] dark:bg-[#26221D] text-[#5C574F] dark:text-[#B8B0A4]">
                 {currentCard.level} · {currentCard.partOfSpeech}
               </span>
@@ -406,6 +411,14 @@ const VocabFlashcardDeckInner: React.FC<VocabFlashcardDeckProps> = ({
                     <span className="text-xs sm:text-sm font-semibold px-2.5 py-0.5 rounded-full bg-[#E6F4F1] dark:bg-[#132E27] border border-[#B4DFD5] dark:border-[#245E4F] text-[#146353] dark:text-[#6EE7B7]">
                       Đọc: {getVietnameseReading(currentCard.pinyin, currentCard.id)}
                     </span>
+                    {shouldShowHanViet && currentCard.hanViet && (
+                      <span
+                        data-testid="flashcard-hanviet-badge"
+                        className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#F4EFE6] dark:bg-[#26221D] border border-[#E5DDD0] dark:border-[#342F29] text-[#5C574F] dark:text-[#D5CEC3]"
+                      >
+                        Hán-Việt: {currentCard.hanViet}
+                      </span>
+                    )}
                   </div>
                   <p className="text-xl font-extrabold text-[#1C1B18] dark:text-[#F3EFE8]">{currentCard.meaning}</p>
                 </div>
