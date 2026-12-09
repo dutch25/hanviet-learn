@@ -52,17 +52,30 @@ jobs:
           rm -rf Payload/App.app/_CodeSignature
           zip -r HanNguStudio-unsigned.ipa Payload
 
+      - name: Package OTA web bundle
+        run: |
+          (cd dist && zip -r ../web-bundle.zip .)
+          cat <<EOF > ota-manifest.json
+          {
+            "version": "1.0.${{ github.run_number }}",
+            "url": "https://github.com/dutch25/hanviet-learn/releases/download/latest-ipa/web-bundle.zip"
+          }
+          EOF
+
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
           name: HanNguStudio-unsigned-ipa
           path: HanNguStudio-unsigned.ipa
 
-      - name: Publish latest IPA to GitHub Release
+      - name: Publish latest IPA & OTA bundle to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest-ipa
-          name: HánNgữ Studio iOS (Latest IPA)
-          body: File `.ipa` (unsigned) tự động build từ nhánh `main`. Tải về và cài bằng Sideloadly / AltStore / SideStore.
-          files: HanNguStudio-unsigned.ipa
+          name: HánNgữ Studio iOS (Latest IPA & OTA)
+          body: File `.ipa` (unsigned) và gói OTA tự động cập nhật từ nhánh `main`.
+          files: |
+            HanNguStudio-unsigned.ipa
+            web-bundle.zip
+            ota-manifest.json
           make_latest: true

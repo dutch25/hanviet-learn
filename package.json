@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@capacitor/core": "^9.1.1",
+    "@capgo/capacitor-updater": "^9.0.6",
     "hanzi-writer": "^3.7.3",
     "lucide-react": "^1.88.0",
     "react": "^19.3.1",

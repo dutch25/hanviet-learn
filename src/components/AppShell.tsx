@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import type { NavTab, UserPreferences } from '../types/learning';
+import { checkAndApplyOtaUpdate } from '../utils/otaUpdater';
 
 interface AppShellProps {
   activeTab: NavTab;
@@ -60,6 +61,19 @@ export const AppShell: React.FC<AppShellProps> = ({
   children,
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [otaStatus, setOtaStatus] = useState<string | null>(null);
+
+  const handleOtaUpdate = async () => {
+    setOtaStatus('Đang kiểm tra...');
+    const result = await checkAndApplyOtaUpdate();
+    if (result === 'latest') {
+      setOtaStatus('Đã mới nhất ✓');
+      window.setTimeout(() => setOtaStatus(null), 2500);
+    } else if (result === 'error') {
+      setOtaStatus('Lỗi mạng / thử lại');
+      window.setTimeout(() => setOtaStatus(null), 2500);
+    }
+  };
 
   const cycleSpeechRate = () => {
     const next = preferences.speechRate <= 0.65 ? 0.85 : preferences.speechRate <= 0.85 ? 1.0 : 0.65;
@@ -149,12 +163,12 @@ export const AppShell: React.FC<AppShellProps> = ({
         <div className="mt-3 grid grid-cols-2 gap-1.5">
           <button
             type="button"
-            onClick={() => window.location.reload()}
+            onClick={() => void handleOtaUpdate()}
             className="inline-flex items-center justify-center gap-1 px-2.5 py-2 rounded-xl bg-[#1D7A67] dark:bg-[#10B981] text-white dark:text-[#08241C] text-xs font-semibold transition-opacity hover:opacity-90 cursor-pointer"
-            title="Tải lại phiên bản mới nhất"
+            title="Kiểm tra và tải bản cập nhật OTA mới nhất"
           >
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span>Cập nhật</span>
+            <RefreshCw className={`w-3.5 h-3.5 ${otaStatus === 'Đang kiểm tra...' ? 'animate-spin' : ''}`} />
+            <span>{otaStatus ?? 'Cập nhật'}</span>
           </button>
           <a
             href="https://github.com/dutch25/hanviet-learn/releases/download/latest-ipa/HanNguStudio-unsigned.ipa"

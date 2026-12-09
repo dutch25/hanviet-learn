@@ -12,6 +12,7 @@ import { ReadingView } from './components/ReadingView';
 import { WritingStudio } from './components/WritingStudio';
 import { VOCAB_DATA } from './data/vocabData';
 import { useLearningProgress } from './hooks/useLearningProgress';
+import { initOtaUpdater } from './utils/otaUpdater';
 import type { NavTab } from './types/learning';
 
 interface AppRoute {
@@ -76,6 +77,11 @@ export function App() {
   const [selectedLessonId, setSelectedLessonIdState] = useState<string | null>(initialRoute.lessonId);
   const [selectedReadingId, setSelectedReadingIdState] = useState<string | null>(initialRoute.readingId);
   const [writingChar, setWritingChar] = useState<string>(initialRoute.char ?? '好');
+
+  // Notify CapacitorUpdater that the current bundle booted cleanly
+  useEffect(() => {
+    void initOtaUpdater();
+  }, []);
 
   // Sync with browser Back / Forward (incl. mouse side buttons)
   useEffect(() => {
