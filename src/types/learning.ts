@@ -105,6 +105,10 @@ export interface DialogueLine {
   pinyin: string;
   meaning: string;
   note?: string;
+  audioClipUrl?: string;
+  imageUrl?: string;
+  illustrationCaption?: string;
+  inlineGrammarIds?: string[];
 }
 
 export interface GrammarPoint {
@@ -305,5 +309,6 @@ export interface LearningProgress {
   mistakes?: MistakeEntry[];
   practicedHanzi: string[];
   srs: Record<string, SrsCardState>;
+  lessonNotes?: Record<string, string>;
   preferences: UserPreferences;
 }

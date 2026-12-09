@@ -188,6 +188,7 @@ export function App() {
     logMistake,
     clearMistake,
     clearAllMistakes,
+    saveLessonNote,
     exportProgressJson,
     importProgressJson,
   } = useLearningProgress();
@@ -691,6 +692,7 @@ export function App() {
           restoreToken={restoreToken}
           onTrackActivity={recordQuestActivity}
           onLogMistake={logMistake}
+          onSaveLessonNote={saveLessonNote}
         />
       )}
 
@@ -730,6 +732,7 @@ export function App() {
           restoreToken={restoreToken}
           onTrackActivity={recordQuestActivity}
           onLogMistake={logMistake}
+          onSaveLessonNote={saveLessonNote}
         />
       )}
 
@@ -749,6 +752,7 @@ export function App() {
           restoreToken={restoreToken}
           onTrackActivity={recordQuestActivity}
           onLogMistake={logMistake}
+          onSaveLessonNote={saveLessonNote}
         />
       )}
 

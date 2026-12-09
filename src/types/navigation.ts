@@ -130,6 +130,7 @@ export interface LessonsViewProps extends PreservedViewProps<LessonsViewContext>
   onUpdatePreferences?: (patch: Partial<UserPreferences>) => void;
   onTrackActivity?: (metric: QuestMetric, delta?: number) => void;
   onLogMistake?: (entry: MistakeInput) => void;
+  onSaveLessonNote?: (noteKey: string, content: string) => void;
 }
 
 export interface ReadingViewProps extends PreservedViewProps<ReadingViewContext> {
@@ -143,12 +144,14 @@ export interface ReadingViewProps extends PreservedViewProps<ReadingViewContext>
   onUpdatePreferences: (patch: Partial<UserPreferences>) => void;
   onTrackActivity?: (metric: QuestMetric, delta?: number) => void;
   onLogMistake?: (entry: MistakeInput) => void;
+  onSaveLessonNote?: (noteKey: string, content: string) => void;
 }
 
 export interface PinyinToneLabProps extends PreservedViewProps<PinyinViewContext> {
   speechRate: number;
   onTrackActivity?: (metric: QuestMetric, delta?: number) => void;
   onLogMistake?: (entry: MistakeInput) => void;
+  onSaveLessonNote?: (noteKey: string, content: string) => void;
 }
 
 export interface DictionaryViewProps extends PreservedViewProps<DictionaryViewContext> {

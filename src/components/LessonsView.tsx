@@ -28,6 +28,7 @@ import { playFeedbackSound } from '../utils/soundFeedback';
 import { extractUniqueHanzi, speakChinese, stopSpeaking } from '../utils/speech';
 import { getVietnameseReading } from '../utils/vietnameseReading';
 import { BackBar } from './BackBar';
+import { TextbookModeView } from './TextbookModeView';
 import { SpeakButton, ToneHanzi, TonePinyin } from './ToneText';
 import { ViewModeSwitcher, VocabFlashcardDeck } from './ViewModeSwitcher';
 
@@ -214,11 +215,13 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
   onUpdatePreferences,
   onTrackActivity,
   onLogMistake,
+  onSaveLessonNote,
   backAction,
   preservedContext,
   onContextChange,
   restoreToken,
 }) => {
+  const [isTextbookMode, setIsTextbookMode] = useState(false);
   const [levelFilter, setLevelFilter] = useState<'ALL' | HskLevel>(
     preservedContext?.levelFilter ?? 'ALL',
   );
@@ -732,9 +735,12 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
             <button
               key={tab.id}
               type="button"
-              onClick={() => setActiveLessonTab(tab.id as typeof activeLessonTab)}
+              onClick={() => {
+                setIsTextbookMode(false);
+                setActiveLessonTab(tab.id as typeof activeLessonTab);
+              }}
               className={`sm:flex-1 min-w-0 min-h-[44px] inline-flex items-center justify-center gap-2 px-3 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
-                active
+                !isTextbookMode && active
                   ? 'bg-white dark:bg-[#1C1A17] text-[#C9372C] dark:text-[#F87171] shadow-xs'
                   : 'text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8]'
               }`}
@@ -744,8 +750,33 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
             </button>
           );
         })}
+        <button
+          type="button"
+          onClick={() => setIsTextbookMode((v) => !v)}
+          className={`min-w-0 min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+            isTextbookMode
+              ? 'bg-[#C9372C] text-white shadow-xs'
+              : 'text-[#C9372C] dark:text-[#F87171] hover:bg-white/60 dark:hover:bg-[#1C1A17]/60'
+          }`}
+        >
+          <BookOpen className="w-4 h-4 shrink-0" />
+          <span className="truncate">Dạng Sách</span>
+        </button>
       </div>
 
+      {isTextbookMode ? (
+        <TextbookModeView
+          lesson={selectedLesson}
+          lessonVocab={lessonVocabs}
+          speechRate={progress.preferences.speechRate}
+          toneColors={progress.preferences.toneColors}
+          initialShowPinyin={progress.preferences.showPinyin}
+          lessonNotes={progress.lessonNotes ?? {}}
+          onSaveLessonNote={onSaveLessonNote}
+          onOpenWritingChar={onOpenWritingChar}
+        />
+      ) : (
+        <>
       {/* TAB 1: VOCABULARY (Compact List or Flashcard Deck) */}
       {activeLessonTab === 'vocab' && (
         <div className="space-y-4">
@@ -1327,6 +1358,8 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
           );
         })()}
       </div>
+        </>
+      )}
     </div>
   );
 };

@@ -909,6 +909,22 @@ export function useLearningProgress() {
     }
   }, []);
 
+  const saveLessonNote = useCallback((noteKey: string, content: string) => {
+    setProgress((prev) => {
+      const nextNotes = { ...(prev.lessonNotes ?? {}) };
+      const trimmed = content.trim();
+      if (!trimmed) {
+        delete nextNotes[noteKey];
+      } else {
+        nextNotes[noteKey] = content;
+      }
+      return {
+        ...prev,
+        lessonNotes: nextNotes,
+      };
+    });
+  }, []);
+
   const resetProgress = useCallback(() => {
     setProgress(syncQuestPeriods(createDefaultProgress()));
   }, []);
@@ -933,6 +949,7 @@ export function useLearningProgress() {
     logMistake,
     clearMistake,
     clearAllMistakes,
+    saveLessonNote,
     exportProgressJson,
     importProgressJson,
     resetProgress,
