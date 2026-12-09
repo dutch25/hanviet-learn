@@ -26,13 +26,25 @@ export async function checkAndApplyOtaUpdate(): Promise<'updated' | 'latest' | '
   }
 
   try {
-    // Dùng CapacitorHttp (native URLSession trên iOS) để tránh lỗi CORS khi redirect từ github.com
-    const res = await CapacitorHttp.get({
-      url: `${OTA_MANIFEST_URL}?t=${Date.now()}`,
-      headers: { Accept: 'application/json' },
-    });
-    if (res.status < 200 || res.status >= 300) return 'error';
-    const manifest = (typeof res.data === 'string' ? JSON.parse(res.data) : res.data) as OtaManifest;
+    let manifest: OtaManifest | null = null;
+    try {
+      const res = await CapacitorHttp.get({
+        url: `${OTA_MANIFEST_URL}?t=${Date.now()}`,
+        headers: { Accept: 'application/json' },
+      });
+      if (res.status >= 200 && res.status < 300) {
+        manifest = (typeof res.data === 'string' ? JSON.parse(res.data) : res.data) as OtaManifest;
+      }
+    } catch {
+      // Fallback to fetch if CapacitorHttp fails
+    }
+
+    if (!manifest) {
+      const res = await fetch(`${OTA_MANIFEST_URL}?t=${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok) return 'error';
+      manifest = (await res.json()) as OtaManifest;
+    }
+
     if (!manifest?.version || !manifest?.url) return 'error';
 
     const currentVersion = localStorage.getItem(OTA_VERSION_KEY);
