@@ -3,6 +3,7 @@ import { AppShell } from './components/AppShell';
 import { DashboardView } from './components/DashboardView';
 import { DictionaryView } from './components/DictionaryView';
 import { GrammarBasicsView } from './components/GrammarBasicsView';
+import { HskMockTestView } from './components/HskMockTestView';
 import { LessonsView } from './components/LessonsView';
 import { PinyinToneLab } from './components/PinyinToneLab';
 import { PracticeArena } from './components/PracticeArena';
@@ -16,6 +17,7 @@ import type { NavTab } from './types/learning';
 interface AppRoute {
   tab: NavTab;
   lessonId: string | null;
+  readingId: string | null;
   char: string | null;
 }
 
@@ -28,12 +30,14 @@ const VALID_TABS: NavTab[] = [
   'reading',
   'writing',
   'practice',
+  'hsktest',
   'dictionary',
 ];
 
 function buildHash(route: AppRoute): string {
   let hash = `#/${route.tab}`;
   if (route.tab === 'lessons' && route.lessonId) hash += `/${route.lessonId}`;
+  if (route.tab === 'reading' && route.readingId) hash += `/${route.readingId}`;
   if (route.tab === 'writing' && route.char) hash += `/${encodeURIComponent(route.char)}`;
   return hash;
 }
@@ -45,6 +49,7 @@ function readRouteFromHash(): AppRoute {
   return {
     tab,
     lessonId: tab === 'lessons' ? extra : null,
+    readingId: tab === 'reading' ? extra : null,
     char: tab === 'writing' ? extra : null,
   };
 }
@@ -54,17 +59,22 @@ export function App() {
     progress,
     addXp,
     toggleMasteredVocab,
+    toggleSavedVocab,
     markLessonCompleted,
     markReadingCompleted,
     markHanziPracticed,
     reviewSrsCard,
+    recordHskScore,
     setDailyGoalXp,
     updatePreferences,
+    exportProgressJson,
+    importProgressJson,
   } = useLearningProgress();
 
   const [initialRoute] = useState(() => readRouteFromHash());
   const [activeTab, setActiveTab] = useState<NavTab>(initialRoute.tab);
   const [selectedLessonId, setSelectedLessonIdState] = useState<string | null>(initialRoute.lessonId);
+  const [selectedReadingId, setSelectedReadingIdState] = useState<string | null>(initialRoute.readingId);
   const [writingChar, setWritingChar] = useState<string>(initialRoute.char ?? '好');
 
   // Sync with browser Back / Forward (incl. mouse side buttons)
@@ -76,6 +86,7 @@ export function App() {
       const route: AppRoute = (event.state as AppRoute | null) ?? readRouteFromHash();
       setActiveTab(route.tab);
       setSelectedLessonIdState(route.lessonId);
+      setSelectedReadingIdState(route.readingId ?? null);
       if (route.char) setWritingChar(route.char);
       window.scrollTo({ top: 0 });
     };
@@ -86,12 +97,14 @@ export function App() {
   const navigate = (route: AppRoute) => {
     setActiveTab(route.tab);
     setSelectedLessonIdState(route.lessonId);
+    setSelectedReadingIdState(route.readingId);
     if (route.char) setWritingChar(route.char);
     const current = window.history.state as AppRoute | null;
     if (
       !current ||
       current.tab !== route.tab ||
       current.lessonId !== route.lessonId ||
+      (current.readingId ?? null) !== route.readingId ||
       (current.char ?? null) !== (route.char ?? null)
     ) {
       window.history.pushState(route, '', buildHash(route));
@@ -100,19 +113,28 @@ export function App() {
   };
 
   const setSelectedLessonId = (lessonId: string | null) => {
-    navigate({ tab: 'lessons', lessonId, char: null });
+    navigate({ tab: 'lessons', lessonId, readingId: null, char: null });
+  };
+
+  const setSelectedReadingId = (readingId: string | null) => {
+    navigate({ tab: 'reading', lessonId: null, readingId, char: null });
   };
 
   const handleOpenLesson = (lessonId: string) => {
-    navigate({ tab: 'lessons', lessonId, char: null });
+    navigate({ tab: 'lessons', lessonId, readingId: null, char: null });
   };
 
   const handleOpenWritingChar = (char: string) => {
-    navigate({ tab: 'writing', lessonId: null, char });
+    navigate({ tab: 'writing', lessonId: null, readingId: null, char });
   };
 
   const handleTabChange = (tab: NavTab) => {
-    navigate({ tab, lessonId: tab === 'lessons' ? selectedLessonId : null, char: tab === 'writing' ? writingChar : null });
+    navigate({
+      tab,
+      lessonId: tab === 'lessons' ? selectedLessonId : null,
+      readingId: tab === 'reading' ? selectedReadingId : null,
+      char: tab === 'writing' ? writingChar : null,
+    });
   };
 
   return (
@@ -133,6 +155,8 @@ export function App() {
           onOpenLesson={handleOpenLesson}
           onOpenWritingChar={handleOpenWritingChar}
           onSetDailyGoalXp={setDailyGoalXp}
+          onExportProgress={exportProgressJson}
+          onImportProgress={importProgressJson}
         />
       )}
 
@@ -164,6 +188,8 @@ export function App() {
 
       {activeTab === 'reading' && (
         <ReadingView
+          selectedPassageId={selectedReadingId}
+          onSelectPassage={setSelectedReadingId}
           progress={progress}
           onToggleMasteredVocab={toggleMasteredVocab}
           onMarkReadingCompleted={markReadingCompleted}
@@ -193,10 +219,15 @@ export function App() {
         />
       )}
 
+      {activeTab === 'hsktest' && (
+        <HskMockTestView progress={progress} onRecordHskScore={recordHskScore} />
+      )}
+
       {activeTab === 'dictionary' && (
         <DictionaryView
           progress={progress}
           onToggleMasteredVocab={toggleMasteredVocab}
+          onToggleSavedVocab={toggleSavedVocab}
           onOpenWritingChar={handleOpenWritingChar}
           onOpenLesson={handleOpenLesson}
           onUpdatePreferences={updatePreferences}

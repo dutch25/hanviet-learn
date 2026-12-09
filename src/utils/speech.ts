@@ -45,9 +45,21 @@ export function speakChinese(text: string, rate = 0.85, onEnd?: () => void): boo
       utterance.voice = voice;
     }
 
+    let settled = false;
+    let fallbackTimer: number | undefined;
+    const settle = () => {
+      if (settled) return;
+      settled = true;
+      if (fallbackTimer !== undefined) window.clearTimeout(fallbackTimer);
+      onEnd?.();
+    };
+
     if (onEnd) {
-      utterance.onend = () => onEnd();
-      utterance.onerror = () => onEnd();
+      utterance.onend = settle;
+      utterance.onerror = settle;
+      // Safety fallback for iOS WKWebView where speechSynthesis.onend occasionally stalls
+      const estimatedMs = Math.max(2500, Math.round((text.length * 420) / utterance.rate) + 1500);
+      fallbackTimer = window.setTimeout(settle, estimatedMs);
     }
 
     window.speechSynthesis.speak(utterance);

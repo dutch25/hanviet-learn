@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { LearningProgress, SrsCardState, UserPreferences } from '../types/learning';
+import type { HskLevel, LearningProgress, SrsCardState, UserPreferences } from '../types/learning';
 
 const STORAGE_KEY = 'hanngu_studio_progress_v1';
 
@@ -103,6 +103,8 @@ function createDefaultProgress(): LearningProgress {
     completedLessonIds: [],
     completedReadingIds: [],
     masteredVocabIds: [],
+    savedVocabIds: [],
+    hskBestScores: {},
     practicedHanzi: [],
     srs: {},
     preferences: { ...DEFAULT_PREFERENCES },
@@ -158,6 +160,9 @@ function loadProgress(): LearningProgress {
       },
       srs: parsed.srs && typeof parsed.srs === 'object' ? parsed.srs : {},
       completedLessonIds: Array.isArray(parsed.completedLessonIds) ? parsed.completedLessonIds : [],
+      savedVocabIds: Array.isArray(parsed.savedVocabIds) ? parsed.savedVocabIds : [],
+      hskBestScores:
+        parsed.hskBestScores && typeof parsed.hskBestScores === 'object' ? parsed.hskBestScores : {},
       completedReadingIds: Array.isArray(parsed.completedReadingIds) ? parsed.completedReadingIds : [],
       masteredVocabIds: Array.isArray(parsed.masteredVocabIds) ? parsed.masteredVocabIds : [],
       practicedHanzi: Array.isArray(parsed.practicedHanzi) ? parsed.practicedHanzi : [],
@@ -304,6 +309,54 @@ export function useLearningProgress() {
     }));
   }, []);
 
+  const toggleSavedVocab = useCallback((vocabId: string) => {
+    setProgress((prev) => {
+      const exists = prev.savedVocabIds.includes(vocabId);
+      const nextSaved = exists
+        ? prev.savedVocabIds.filter((id) => id !== vocabId)
+        : [...prev.savedVocabIds, vocabId];
+      return {
+        ...prev,
+        savedVocabIds: nextSaved,
+      };
+    });
+  }, []);
+
+  const recordHskScore = useCallback((level: HskLevel, percentScore: number) => {
+    setProgress((prev) => {
+      const best = prev.hskBestScores[level] ?? 0;
+      const xpReward = percentScore >= 60 ? 40 : 15;
+      return {
+        ...prev,
+        xp: prev.xp + xpReward,
+        dailyXp: prev.dailyXp + xpReward,
+        lastActiveDate: getTodayIso(),
+        hskBestScores: {
+          ...prev.hskBestScores,
+          [level]: Math.max(best, percentScore),
+        },
+      };
+    });
+  }, []);
+
+  const exportProgressJson = useCallback((): string => {
+    return JSON.stringify(progress, null, 2);
+  }, [progress]);
+
+  const importProgressJson = useCallback((rawJson: string): boolean => {
+    try {
+      const parsed = JSON.parse(rawJson) as Partial<LearningProgress>;
+      if (!parsed || typeof parsed !== 'object' || typeof parsed.xp !== 'number') {
+        return false;
+      }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+      setProgress(loadProgress());
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
+
   const resetProgress = useCallback(() => {
     setProgress(createDefaultProgress());
   }, []);
@@ -312,13 +365,17 @@ export function useLearningProgress() {
     progress,
     addXp,
     toggleMasteredVocab,
+    toggleSavedVocab,
     markLessonCompleted,
     markReadingCompleted,
     markHanziPracticed,
     reviewSrsCard,
+    recordHskScore,
     setDailyGoalXp,
     updatePreferences,
     toggleTheme,
+    exportProgressJson,
+    importProgressJson,
     resetProgress,
   };
 }

@@ -1,0 +1,289 @@
+import React, { useEffect, useState } from 'react';
+import { Award, CheckCircle2, Clock, GraduationCap, RotateCcw, Volume2, XCircle } from 'lucide-react';
+import { HSK_MOCK_EXAMS, type HskMockExam } from '../data/hskTestData';
+import type { HskLevel, LearningProgress } from '../types/learning';
+import { speakChinese } from '../utils/speech';
+import { SpeakButton } from './ToneText';
+
+interface HskMockTestViewProps {
+  progress: LearningProgress;
+  onRecordHskScore: (level: HskLevel, percentScore: number) => void;
+}
+
+export const HskMockTestView: React.FC<HskMockTestViewProps> = ({ progress, onRecordHskScore }) => {
+  const [activeExam, setActiveExam] = useState<HskMockExam | null>(null);
+  const [answers, setAnswers] = useState<Record<string, number>>({});
+  const [submitted, setSubmitted] = useState(false);
+  const [secondsLeft, setSecondsLeft] = useState(0);
+
+  useEffect(() => {
+    if (!activeExam || submitted) return;
+    const timer = window.setInterval(() => {
+      setSecondsLeft((prev) => {
+        if (prev <= 1) {
+          window.clearInterval(timer);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [activeExam, submitted]);
+
+  const startExam = (exam: HskMockExam) => {
+    setActiveExam(exam);
+    setAnswers({});
+    setSubmitted(false);
+    setSecondsLeft(exam.durationMinutes * 60);
+  };
+
+  const handleSubmit = () => {
+    if (!activeExam || submitted) return;
+    const correctCount = activeExam.questions.filter((q) => answers[q.id] === q.correctIndex).length;
+    const percent = Math.round((correctCount / activeExam.questions.length) * 100);
+    setSubmitted(true);
+    onRecordHskScore(activeExam.level, percent);
+  };
+
+  const formatTime = (sec: number) => {
+    const m = String(Math.floor(sec / 60)).padStart(2, '0');
+    const s = String(sec % 60).padStart(2, '0');
+    return `${m}:${s}`;
+  };
+
+  if (!activeExam) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <span className="text-xs font-bold uppercase tracking-wider text-[#C9372C] dark:text-[#F87171]">
+            Đánh giá năng lực chuẩn HSK
+          </span>
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-[#1C1B18] dark:text-[#F3EFE8] mt-1">
+            Phòng Luyện Thi Thử HSK 1 – HSK 3
+          </h2>
+          <p className="text-sm sm:text-base text-[#5C574F] dark:text-[#B8B0A4] mt-1">
+            Thi thử đủ 3 kỹ năng Nghe hiểu · Đọc hiểu · Ngữ pháp có đồng hồ bấm giờ và chấm điểm giải thích chi tiết.
+          </p>
+        </div>
+
+        <div className="grid md:grid-cols-3 gap-4">
+          {HSK_MOCK_EXAMS.map((exam) => {
+            const bestScore = progress.hskBestScores[exam.level];
+            return (
+              <div
+                key={exam.level}
+                className="bg-white dark:bg-[#1C1A17] rounded-3xl border border-[#EAE3D5] dark:border-[#342F29] p-6 shadow-2xs flex flex-col justify-between gap-5"
+              >
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="px-3 py-1 rounded-full text-xs font-extrabold bg-[#C9372C]/10 dark:bg-[#F87171]/15 text-[#C9372C] dark:text-[#F87171]">
+                      {exam.level}
+                    </span>
+                    {bestScore !== undefined && (
+                      <span className="inline-flex items-center gap-1 text-xs font-bold text-[#1D7A67] dark:text-[#34D399]">
+                        <Award className="w-4 h-4" /> Cao nhất: {bestScore}%
+                      </span>
+                    )}
+                  </div>
+
+                  <h3 className="text-lg font-extrabold text-[#1C1B18] dark:text-[#F3EFE8]">{exam.title}</h3>
+                  <p className="text-sm text-[#5C574F] dark:text-[#B8B0A4] leading-relaxed">{exam.description}</p>
+
+                  <div className="flex items-center gap-3 text-xs font-semibold text-[#7A7368] dark:text-[#9D9589] pt-1">
+                    <span>📝 {exam.questions.length} câu hỏi</span>
+                    <span>⏱ {exam.durationMinutes} phút</span>
+                    <span>🎯 Đạt: {exam.passPercent}%</span>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => startExam(exam)}
+                  className="w-full py-3 rounded-xl bg-[#C9372C] hover:bg-[#A62920] dark:bg-[#DC4B40] dark:hover:bg-[#E05C52] text-white text-sm font-bold shadow-xs transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
+                >
+                  <GraduationCap className="w-4 h-4" />
+                  <span>Bắt đầu thi thử</span>
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  const totalQ = activeExam.questions.length;
+  const answeredCount = activeExam.questions.filter((q) => answers[q.id] !== undefined).length;
+  const correctCount = activeExam.questions.filter((q) => answers[q.id] === q.correctIndex).length;
+  const percentScore = Math.round((correctCount / totalQ) * 100);
+  const passed = percentScore >= activeExam.passPercent;
+
+  return (
+    <div className="space-y-6">
+      {/* Top Exam Bar */}
+      <div className="bg-white dark:bg-[#1C1A17] rounded-2xl border border-[#EAE3D5] dark:border-[#342F29] p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <span className="text-xs font-bold text-[#C9372C] dark:text-[#F87171]">{activeExam.level}</span>
+          <h3 className="text-base sm:text-lg font-extrabold text-[#1C1B18] dark:text-[#F3EFE8]">{activeExam.title}</h3>
+        </div>
+
+        <div className="flex items-center gap-3">
+          {!submitted && (
+            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FEF9EC] dark:bg-[#2E2513] border border-[#F5DFA6] dark:border-[#6B501B] text-[#9A630E] dark:text-[#FDE68A] font-mono text-sm font-bold">
+              <Clock className="w-4 h-4" />
+              <span>{formatTime(secondsLeft)}</span>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => setActiveExam(null)}
+            className="px-3 py-1.5 rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] text-xs font-bold text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8] cursor-pointer"
+          >
+            Thoát đề
+          </button>
+        </div>
+      </div>
+
+      {/* Result Banner */}
+      {submitted && (
+        <div
+          className={`rounded-3xl border p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+            passed
+              ? 'bg-[#E6F4F1] dark:bg-[#132E27] border-[#B4DFD5] dark:border-[#245E4F] text-[#146353] dark:text-[#6EE7B7]'
+              : 'bg-[#FDECEC] dark:bg-[#331817] border-[#F5C2BE] dark:border-[#6E2823] text-[#B42318] dark:text-[#FCA5A5]'
+          }`}
+        >
+          <div className="space-y-1">
+            <div className="text-xs font-bold uppercase tracking-wider">
+              {passed ? '🎉 Chúc mừng bạn đã ĐẠT!' : '💪 Cần ôn thêm chút nữa nhé!'}
+            </div>
+            <div className="text-2xl font-extrabold">
+              Kết quả: {correctCount}/{totalQ} câu đúng ({percentScore}%)
+            </div>
+            <p className="text-xs sm:text-sm opacity-90">
+              Bạn nhận được +{passed ? 40 : 15} XP. Xem giải thích chi tiết từng câu bên dưới.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => startExam(activeExam)}
+            className="shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white dark:bg-[#1C1A17] text-[#1C1B18] dark:text-[#F3EFE8] text-xs font-bold shadow-xs cursor-pointer"
+          >
+            <RotateCcw className="w-4 h-4" /> Làm lại đề này
+          </button>
+        </div>
+      )}
+
+      {/* Questions List */}
+      <div className="space-y-4">
+        {activeExam.questions.map((q, idx) => {
+          const picked = answers[q.id];
+          return (
+            <div
+              key={q.id}
+              className="bg-white dark:bg-[#1C1A17] rounded-2xl border border-[#EAE3D5] dark:border-[#342F29] p-5 space-y-3.5"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#F4EFE6] dark:bg-[#26221D] text-[#5C574F] dark:text-[#B8B0A4]">
+                    Câu {idx + 1} · {q.section}
+                  </span>
+                  <h4 className="font-bold text-base text-[#1C1B18] dark:text-[#F3EFE8] mt-2">{q.prompt}</h4>
+                </div>
+                {q.audioText && (
+                  <button
+                    type="button"
+                    onClick={() => speakChinese(q.audioText!, progress.preferences.speechRate)}
+                    className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#C9372C] dark:bg-[#DC4B40] text-white text-xs font-bold cursor-pointer"
+                  >
+                    <Volume2 className="w-4 h-4" /> Nghe
+                  </button>
+                )}
+              </div>
+
+              {q.hanziDisplay && (
+                <div className="rounded-xl bg-[#FBF9F5] dark:bg-[#25221E] border border-[#EAE3D5] dark:border-[#342F29] p-3.5 flex items-center justify-between gap-3">
+                  <div>
+                    <div className="font-hanzi text-xl font-bold text-[#1C1B18] dark:text-[#F3EFE8]">
+                      {q.hanziDisplay}
+                    </div>
+                    {progress.preferences.showPinyin && q.pinyinDisplay && (
+                      <div className="font-mono text-xs text-[#6B655D] dark:text-[#B8B0A4] mt-0.5">
+                        {q.pinyinDisplay}
+                      </div>
+                    )}
+                  </div>
+                  <SpeakButton text={q.hanziDisplay} rate={progress.preferences.speechRate} size="sm" />
+                </div>
+              )}
+
+              <div className="grid sm:grid-cols-2 gap-2.5">
+                {q.options.map((opt, optIdx) => {
+                  const isSelected = picked === optIdx;
+                  const isCorrect = optIdx === q.correctIndex;
+                  let cls =
+                    'bg-[#FBF9F5] dark:bg-[#25221E] border-[#E5DDD0] dark:border-[#342F29] text-[#1C1B18] dark:text-[#F3EFE8] hover:border-[#C9372C]';
+                  if (submitted) {
+                    if (isCorrect) {
+                      cls =
+                        'bg-[#E6F4F1] dark:bg-[#132E27] border-[#1D7A67] dark:border-[#34D399] text-[#146353] dark:text-[#6EE7B7] font-bold';
+                    } else if (isSelected) {
+                      cls =
+                        'bg-[#FDECEC] dark:bg-[#331817] border-[#C9372C] dark:border-[#F87171] text-[#B42318] dark:text-[#FCA5A5]';
+                    } else {
+                      cls = 'bg-[#FBF9F5] dark:bg-[#25221E] border-[#EAE3D5] dark:border-[#342F29] opacity-55';
+                    }
+                  } else if (isSelected) {
+                    cls =
+                      'bg-[#C9372C]/10 dark:bg-[#F87171]/15 border-[#C9372C] dark:border-[#F87171] text-[#C9372C] dark:text-[#F87171] font-bold';
+                  }
+
+                  return (
+                    <button
+                      key={optIdx}
+                      type="button"
+                      disabled={submitted}
+                      onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: optIdx }))}
+                      className={`p-3.5 rounded-xl border text-left text-sm transition-all cursor-pointer disabled:cursor-default ${cls}`}
+                    >
+                      {opt}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {submitted && (
+                <div className="rounded-xl bg-[#FEF9EC] dark:bg-[#2E2513] border border-[#F5DFA6] dark:border-[#6B501B] p-3 text-xs sm:text-sm text-[#4A3A15] dark:text-[#FDE68A] flex items-start gap-2">
+                  {picked === q.correctIndex ? (
+                    <CheckCircle2 className="w-4 h-4 text-[#1D7A67] dark:text-[#34D399] shrink-0 mt-0.5" />
+                  ) : (
+                    <XCircle className="w-4 h-4 text-[#C9372C] dark:text-[#F87171] shrink-0 mt-0.5" />
+                  )}
+                  <span>
+                    <strong>Giải thích:</strong> {q.explanation}
+                  </span>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Submit Bar */}
+      {!submitted && (
+        <div className="flex items-center justify-between gap-3 bg-white dark:bg-[#1C1A17] rounded-2xl border border-[#EAE3D5] dark:border-[#342F29] p-4">
+          <span className="text-xs sm:text-sm text-[#5C574F] dark:text-[#B8B0A4]">
+            Đã trả lời <strong>{answeredCount}</strong> / {totalQ} câu
+          </span>
+          <button
+            type="button"
+            onClick={handleSubmit}
+            className="px-6 py-2.5 rounded-xl bg-[#1D7A67] hover:bg-[#156252] dark:bg-[#10B981] dark:text-[#08241C] text-white text-sm font-bold shadow-xs cursor-pointer"
+          >
+            Nộp bài & Chấm điểm
+          </button>
+        </div>
+      )}
+    </div>
+  );
+};

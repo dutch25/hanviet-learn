@@ -7,6 +7,7 @@ export type NavTab =
   | 'reading'
   | 'writing'
   | 'practice'
+  | 'hsktest'
   | 'dictionary';
 
 export type ThemeMode = 'light' | 'dark';
@@ -223,6 +224,8 @@ export interface LearningProgress {
   completedLessonIds: string[];
   completedReadingIds: string[];
   masteredVocabIds: string[];
+  savedVocabIds: string[];
+  hskBestScores: Partial<Record<HskLevel, number>>;
   practicedHanzi: string[];
   srs: Record<string, SrsCardState>;
   preferences: UserPreferences;

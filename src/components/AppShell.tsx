@@ -7,6 +7,7 @@ import {
   Download,
   Flame,
   Gauge,
+  GraduationCap,
   Languages,
   Layers,
   Menu,
@@ -42,6 +43,7 @@ const NAV_ITEMS: { id: NavTab; label: string; sub: string; icon: React.Component
   { id: 'reading', label: 'Bài đọc phân cấp', sub: 'Đọc hiểu & Tra từ tại chỗ', icon: BookOpenText },
   { id: 'writing', label: 'Phòng tập viết 米字格', sub: 'Mô phỏng thứ tự nét', icon: PenTool },
   { id: 'practice', label: 'Ôn tập SRS & Game', sub: 'Flashcard · Nghe · Ghép câu', icon: Sparkles },
+  { id: 'hsktest', label: 'Thi thử HSK 1–3', sub: 'Nghe · Đọc · Chấm điểm', icon: GraduationCap },
   { id: 'dictionary', label: 'Từ điển Tiếng Trung', sub: 'Tra nhanh & Cách đọc Việt', icon: Search },
 ];
 
@@ -170,11 +172,11 @@ export const AppShell: React.FC<AppShellProps> = ({
             className="fixed inset-0 bg-black/45 backdrop-blur-[1px]"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <aside className="relative w-72 max-w-[85vw] bg-[#FCFBF8] dark:bg-[#1A1815] h-full shadow-2xl z-10 flex flex-col border-r border-[#EAE3D5] dark:border-[#342F29]">
+          <aside className="relative w-72 max-w-[85vw] bg-[#FCFBF8] dark:bg-[#1A1815] h-full shadow-2xl z-10 flex flex-col border-r border-[#EAE3D5] dark:border-[#342F29] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(false)}
-              className="absolute top-4 right-4 p-1.5 rounded-lg text-[#5C574F] dark:text-[#B8B0A4] hover:bg-[#EFE8DC] dark:hover:bg-[#26221D]"
+              className="absolute top-[calc(1rem+env(safe-area-inset-top))] right-4 p-1.5 rounded-lg text-[#5C574F] dark:text-[#B8B0A4] hover:bg-[#EFE8DC] dark:hover:bg-[#26221D]"
               aria-label="Đóng menu"
             >
               <X className="w-5 h-5" />
@@ -282,7 +284,52 @@ export const AppShell: React.FC<AppShellProps> = ({
         </header>
 
         {/* Main Workspace */}
-        <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">{children}</main>
+        <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:pb-8">
+          {children}
+        </main>
+
+        {/* Mobile Bottom Tab Bar */}
+        <nav
+          aria-label="Điều hướng nhanh"
+          className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[#FCFBF8]/95 dark:bg-[#1A1815]/95 backdrop-blur-md border-t border-[#EAE3D5] dark:border-[#342F29] pb-[env(safe-area-inset-bottom)]"
+        >
+          <div className="grid grid-cols-5 h-15">
+            {(
+              [
+                { id: 'dashboard', label: 'Tổng quan', icon: Compass },
+                { id: 'lessons', label: 'Khóa học', icon: BookOpen },
+                { id: 'reading', label: 'Bài đọc', icon: BookOpenText },
+                { id: 'practice', label: 'Ôn tập', icon: Sparkles },
+              ] as const
+            ).map((item) => {
+              const Icon = item.icon;
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onTabChange(item.id)}
+                  className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors cursor-pointer ${
+                    active
+                      ? 'text-[#C9372C] dark:text-[#F87171]'
+                      : 'text-[#6B655D] dark:text-[#9D9589]'
+                  }`}
+                >
+                  <Icon className="w-5 h-5" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-[#6B655D] dark:text-[#9D9589] cursor-pointer"
+            >
+              <Menu className="w-5 h-5" />
+              <span>Thêm</span>
+            </button>
+          </div>
+        </nav>
       </div>
     </div>
   );

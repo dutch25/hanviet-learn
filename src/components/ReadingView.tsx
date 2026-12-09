@@ -33,6 +33,8 @@ import { SpeakButton, ToneHanzi, ToneLegendBar, TonePinyin } from './ToneText';
 import { ViewModeSwitcher } from './ViewModeSwitcher';
 
 interface ReadingViewProps {
+  selectedPassageId?: string | null;
+  onSelectPassage?: (passageId: string | null) => void;
   progress: LearningProgress;
   onToggleMasteredVocab: (vocabId: string) => void;
   onMarkReadingCompleted: (readingId: string) => void;
@@ -48,6 +50,8 @@ interface SelectedTokenState {
 }
 
 export const ReadingView: React.FC<ReadingViewProps> = ({
+  selectedPassageId: controlledPassageId,
+  onSelectPassage,
   progress,
   onToggleMasteredVocab,
   onMarkReadingCompleted,
@@ -56,7 +60,8 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
   onUpdatePreferences,
 }) => {
   const [levelFilter, setLevelFilter] = useState<'ALL' | HskLevel>('ALL');
-  const [selectedPassageId, setSelectedPassageId] = useState<string | null>(null);
+  const [internalPassageId, setInternalPassageId] = useState<string | null>(null);
+  const selectedPassageId = controlledPassageId !== undefined ? controlledPassageId : internalPassageId;
   const [pinyinOverride, setPinyinOverride] = useState<{ pref: boolean; value: boolean } | null>(null);
   const showPinyin =
     pinyinOverride && pinyinOverride.pref === progress.preferences.showPinyin
@@ -124,7 +129,11 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
     setSelectedToken(null);
     setFlashcardIdx(0);
     setQuizAnswers({});
-    setSelectedPassageId(passageId);
+    if (onSelectPassage) {
+      onSelectPassage(passageId);
+    } else {
+      setInternalPassageId(passageId);
+    }
   };
 
   const playPassageSequentially = (passage: ReadingPassage, startIndex = 0) => {

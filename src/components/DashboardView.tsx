@@ -5,10 +5,12 @@ import {
   BookOpen,
   BookOpenText,
   CheckCircle2,
+  Download,
   Layers,
   PenTool,
   Sparkles,
   Target,
+  Upload,
   Volume2,
 } from 'lucide-react';
 import { LESSONS_DATA } from '../data/lessonsData';
@@ -23,6 +25,8 @@ interface DashboardViewProps {
   onOpenLesson: (lessonId: string) => void;
   onOpenWritingChar: (char: string) => void;
   onSetDailyGoalXp?: (goal: number) => void;
+  onExportProgress?: () => string;
+  onImportProgress?: (rawJson: string) => boolean;
 }
 
 const DAILY_GOAL_OPTIONS = [50, 100, 150] as const;
@@ -33,8 +37,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onOpenLesson,
   onOpenWritingChar,
   onSetDailyGoalXp,
+  onExportProgress,
+  onImportProgress,
 }) => {
   const [localGoalXp, setLocalGoalXp] = useState<number | null>(null);
+  const [backupMessage, setBackupMessage] = useState<string | null>(null);
 
   const nextLesson = useMemo(() => {
     return LESSONS_DATA.find((l) => !progress.completedLessonIds.includes(l.id)) ?? LESSONS_DATA[0];
@@ -513,6 +520,70 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
       </section>
+      {/* Backup & Restore Progress */}
+      {(onExportProgress || onImportProgress) && (
+        <section className="rounded-2xl bg-white dark:bg-[#1C1A17] border border-[#EAE3D5] dark:border-[#342F29] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h4 className="font-bold text-sm sm:text-base text-[#1C1B18] dark:text-[#F3EFE8]">
+              Sao lưu & Khôi phục tiến độ học tập
+            </h4>
+            <p className="text-xs sm:text-sm text-[#5C574F] dark:text-[#B8B0A4]">
+              Tải file `.json` để giữ nguyên XP, chuỗi ngày, thẻ SRS và Sổ tay khi cài lại app `.ipa` hoặc đổi máy.
+            </p>
+            {backupMessage && (
+              <p className="text-xs font-semibold text-[#1D7A67] dark:text-[#34D399] pt-1">{backupMessage}</p>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {onExportProgress && (
+              <button
+                type="button"
+                onClick={() => {
+                  const json = onExportProgress();
+                  const blob = new Blob([json], { type: 'application/json' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = `hanngu-backup-${new Date().toISOString().slice(0, 10)}.json`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                  setBackupMessage('Đã xuất file sao lưu thành công!');
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] border border-[#E5DDD0] dark:border-[#342F29] text-xs font-bold text-[#1C1B18] dark:text-[#F3EFE8] hover:border-[#C9372C]/50 cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5 text-[#C9372C] dark:text-[#F87171]" />
+                <span>Xuất dữ liệu</span>
+              </button>
+            )}
+
+            {onImportProgress && (
+              <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1D7A67] dark:bg-[#10B981] text-white dark:text-[#08241C] text-xs font-bold cursor-pointer hover:opacity-90">
+                <Upload className="w-3.5 h-3.5" />
+                <span>Khôi phục file</span>
+                <input
+                  type="file"
+                  accept="application/json,.json"
+                  className="hidden"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                      const ok = onImportProgress(String(reader.result ?? ''));
+                      setBackupMessage(
+                        ok ? 'Đã khôi phục tiến độ thành công!' : 'File không hợp lệ, vui lòng chọn file .json đã xuất.'
+                      );
+                    };
+                    reader.readAsText(file);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+            )}
+          </div>
+        </section>
+      )}
     </div>
   );
 };

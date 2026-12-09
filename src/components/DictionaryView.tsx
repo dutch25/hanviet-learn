@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { BookOpen, ChevronDown, ChevronUp, PenTool, Search, X } from 'lucide-react';
+import { BookOpen, ChevronDown, ChevronUp, PenTool, Search, Star, X } from 'lucide-react';
 import { VOCAB_DATA } from '../data/vocabData';
 import type { HskLevel, LearningProgress, ReadingViewMode, UserPreferences } from '../types/learning';
 import { extractUniqueHanzi, stripDiacritics } from '../utils/speech';
@@ -10,6 +10,7 @@ import { ViewModeSwitcher, VocabFlashcardDeck } from './ViewModeSwitcher';
 interface DictionaryViewProps {
   progress: LearningProgress;
   onToggleMasteredVocab: (vocabId: string) => void;
+  onToggleSavedVocab?: (vocabId: string) => void;
   onOpenWritingChar: (char: string) => void;
   onOpenLesson: (lessonId: string) => void;
   onUpdatePreferences?: (patch: Partial<UserPreferences>) => void;
@@ -18,12 +19,14 @@ interface DictionaryViewProps {
 export const DictionaryView: React.FC<DictionaryViewProps> = ({
   progress,
   onToggleMasteredVocab,
+  onToggleSavedVocab,
   onOpenWritingChar,
   onOpenLesson,
   onUpdatePreferences,
 }) => {
   const [query, setQuery] = useState('');
   const [levelFilter, setLevelFilter] = useState<'ALL' | HskLevel>('ALL');
+  const [savedOnly, setSavedOnly] = useState(false);
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [localViewMode, setLocalViewMode] = useState<ReadingViewMode | null>(null);
 
@@ -45,6 +48,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
     const q = stripDiacritics(query.trim());
     return VOCAB_DATA.filter((item) => {
       if (levelFilter !== 'ALL' && item.level !== levelFilter) return false;
+      if (savedOnly && !progress.savedVocabIds.includes(item.id)) return false;
       if (!q) return true;
       const haystack = [
         item.hanzi,
@@ -56,7 +60,7 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
       ].join(' ');
       return haystack.includes(q) || item.hanzi.includes(query.trim());
     });
-  }, [query, levelFilter]);
+  }, [query, levelFilter, savedOnly, progress.savedVocabIds]);
 
   return (
     <div className="space-y-6">
@@ -131,9 +135,25 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
 
       {/* Filter Status & R2 View Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-[#1C1A17] border border-[#EAE3D5] dark:border-[#342F29] rounded-2xl px-4 py-2.5">
-        <div className="text-xs text-[#7A7368] dark:text-[#B8B0A4] font-medium">
-          Hiển thị <strong className="text-[#1C1B18] dark:text-[#F3EFE8]">{results.length}</strong> /{' '}
-          {VOCAB_DATA.length} mục từ
+        <div className="flex items-center gap-3 flex-wrap">
+          <div className="text-xs text-[#7A7368] dark:text-[#B8B0A4] font-medium">
+            Hiển thị <strong className="text-[#1C1B18] dark:text-[#F3EFE8]">{results.length}</strong> /{' '}
+            {VOCAB_DATA.length} mục từ
+          </div>
+          {onToggleSavedVocab && (
+            <button
+              type="button"
+              onClick={() => setSavedOnly((v) => !v)}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                savedOnly
+                  ? 'bg-[#FEF3C7] dark:bg-[#2E2513] text-[#9A630E] dark:text-[#FDE68A] border-[#F5DFA6] dark:border-[#6B501B]'
+                  : 'bg-[#FBF9F5] dark:bg-[#25221E] text-[#5C574F] dark:text-[#B8B0A4] border-[#E5DDD0] dark:border-[#342F29]'
+              }`}
+            >
+              <Star className={`w-3.5 h-3.5 ${savedOnly ? 'fill-current' : ''}`} />
+              <span>Sổ tay ({progress.savedVocabIds.length})</span>
+            </button>
+          )}
         </div>
 
         <ViewModeSwitcher mode={readingViewMode} onChange={handleViewModeChange} />
@@ -212,6 +232,29 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
                   {/* Right Action Strip */}
                   <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
                     <SpeakButton text={item.hanzi} rate={progress.preferences.speechRate} size="sm" />
+
+                    {onToggleSavedVocab && (
+                      <button
+                        type="button"
+                        onClick={() => onToggleSavedVocab(item.id)}
+                        title={
+                          progress.savedVocabIds.includes(item.id)
+                            ? 'Bỏ khỏi Sổ tay'
+                            : 'Lưu vào Sổ tay cá nhân'
+                        }
+                        className={`p-1.5 rounded-lg border transition-colors cursor-pointer ${
+                          progress.savedVocabIds.includes(item.id)
+                            ? 'bg-[#FEF3C7] dark:bg-[#2E2513] text-[#D97706] dark:text-[#FBBF24] border-[#F5DFA6] dark:border-[#6B501B]'
+                            : 'bg-[#FBF9F5] dark:bg-[#25221E] text-[#8C8478] dark:text-[#9D9589] border-[#E5DDD0] dark:border-[#342F29] hover:text-[#D97706]'
+                        }`}
+                      >
+                        <Star
+                          className={`w-3.5 h-3.5 ${
+                            progress.savedVocabIds.includes(item.id) ? 'fill-current' : ''
+                          }`}
+                        />
+                      </button>
+                    )}
 
                     <button
                       type="button"
