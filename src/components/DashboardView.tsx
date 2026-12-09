@@ -5,6 +5,7 @@ import {
   BookOpen,
   BookOpenText,
   CheckCircle2,
+  Compass,
   Download,
   Layers,
   PenTool,
@@ -150,30 +151,30 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenLesson(nextLesson.id)}
-                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#C9372C] hover:bg-[#B22E24] dark:bg-[#DC4B40] dark:hover:bg-[#E05C52] text-white font-semibold text-sm shadow-md transition-all cursor-pointer active:scale-[0.98]"
+                className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-3 rounded-xl bg-[#C9372C] hover:bg-[#B22E24] dark:bg-[#DC4B40] dark:hover:bg-[#E05C52] text-white font-semibold text-sm shadow-md transition-all cursor-pointer active:scale-[0.98]"
               >
-                <BookOpen className="w-4 h-4" />
+                <BookOpen className="w-4 h-4 shrink-0" />
                 <span>
                   {progress.completedLessonIds.length === 0
                     ? 'Bắt đầu Bài 1 ngay'
                     : `Học tiếp Bài ${nextLesson.number}: ${nextLesson.title}`}
                 </span>
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-4 h-4 shrink-0" />
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('practice')}
-                className="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-white/10 hover:bg-white/16 border border-white/20 text-white font-semibold text-sm transition-all cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-3 rounded-xl bg-white/10 hover:bg-white/16 border border-white/20 text-white font-semibold text-sm transition-all cursor-pointer"
               >
-                <Sparkles className="w-4 h-4 text-[#FDE68A]" />
+                <Sparkles className="w-4 h-4 text-[#FDE68A] shrink-0" />
                 <span>Ôn nhanh 3 phút</span>
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('pinyin')}
-                className="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-white/10 hover:bg-white/16 border border-white/20 text-white font-semibold text-sm transition-all cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-3 rounded-xl bg-white/10 hover:bg-white/16 border border-white/20 text-white font-semibold text-sm transition-all cursor-pointer"
               >
-                <Volume2 className="w-4 h-4" />
+                <Volume2 className="w-4 h-4 shrink-0" />
                 <span>Luyện 4 Thanh điệu</span>
               </button>
             </div>
@@ -222,18 +223,79 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </p>
               )}
 
-              <div className="mt-3.5 pt-3 border-t border-[#EAE3D5] dark:border-[#342F29] flex items-center justify-between gap-2">
-                <span className="text-xs text-[#6B655D] dark:text-[#B8B0A4] truncate">{wordOfDay.example.hanzi}</span>
-                <button
-                  type="button"
-                  onClick={() => onOpenWritingChar(Array.from(wordOfDay.hanzi)[0])}
-                  className="shrink-0 inline-flex items-center gap-1 text-xs font-semibold text-[#C9372C] dark:text-[#F87171] hover:underline cursor-pointer"
-                >
-                  <PenTool className="w-3.5 h-3.5" />
-                  Tập viết
-                </button>
+              <div className="mt-3.5 pt-3 border-t border-[#EAE3D5] dark:border-[#342F29] flex flex-wrap items-center justify-between gap-2.5">
+                <span className="text-xs text-[#6B655D] dark:text-[#B8B0A4] truncate flex-1 min-w-0">
+                  {wordOfDay.example.hanzi}
+                </span>
+                <div className="flex items-center gap-2.5 shrink-0">
+                  <SpeakButton
+                    text={wordOfDay.example.hanzi}
+                    rate={progress.preferences.speechRate}
+                    size="sm"
+                    variant="ghost"
+                    ariaLabel={`Nghe câu ví dụ: ${wordOfDay.example.hanzi}`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => onOpenWritingChar(Array.from(wordOfDay.hanzi)[0])}
+                    className="shrink-0 inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3.5 py-2 rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] border border-[#E5DDD0] dark:border-[#342F29] hover:border-[#C9372C]/50 text-xs font-bold text-[#C9372C] dark:text-[#F87171] cursor-pointer transition-colors"
+                  >
+                    <PenTool className="w-3.5 h-3.5 shrink-0" />
+                    <span>Tập viết {Array.from(wordOfDay.hanzi)[0]}</span>
+                  </button>
+                </div>
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Beginner Quick-Start Onboarding Card */}
+      <section
+        aria-label="Khởi động nhanh cho người mới"
+        className="rounded-2xl bg-gradient-to-r from-[#FFFDF9] to-[#F7F1E5] dark:from-[#1E1B17] dark:to-[#26211B] border border-[#E6DEC9] dark:border-[#3A332B] p-4 sm:p-5 shadow-2xs"
+      >
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="p-2.5 rounded-xl bg-[#C9372C]/10 dark:bg-[#F87171]/15 text-[#C9372C] dark:text-[#F87171] border border-[#C9372C]/20 dark:border-[#F87171]/30 shrink-0">
+              <Compass className="w-5 h-5" />
+            </div>
+            <div className="space-y-1">
+              <h3 className="text-sm sm:text-base font-extrabold text-[#1C1B18] dark:text-[#F3EFE8]">
+                Người mới? Bắt đầu theo lộ trình chuẩn 3 bước
+              </h3>
+              <p className="text-xs sm:text-sm text-[#5C574F] dark:text-[#B8B0A4]">
+                Chưa biết bắt đầu từ đâu? Chỉ cần chạm theo thứ tự: 1. Nghe 4 Thanh điệu → 2. Xem 18 Bộ thủ → 3. Vào
+                Bài 1 Xin chào.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => onNavigate('pinyin')}
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-white dark:bg-[#1C1A17] border border-[#E2D9C8] dark:border-[#342F29] hover:border-[#C9372C]/50 text-xs font-bold text-[#1C1B18] dark:text-[#F3EFE8] cursor-pointer transition-colors"
+            >
+              <span className="text-[#C9372C] dark:text-[#F87171]">1.</span>
+              <span>Nghe 4 Thanh điệu</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('radicals')}
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-white dark:bg-[#1C1A17] border border-[#E2D9C8] dark:border-[#342F29] hover:border-[#C9372C]/50 text-xs font-bold text-[#1C1B18] dark:text-[#F3EFE8] cursor-pointer transition-colors"
+            >
+              <span className="text-[#C4871D] dark:text-[#FBBF24]">2.</span>
+              <span>18 Bộ thủ gốc</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenLesson('lesson-1')}
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-[#1D7A67] dark:bg-[#10B981] hover:opacity-95 text-white dark:text-[#08241C] text-xs font-bold cursor-pointer transition-opacity shadow-2xs"
+            >
+              <span>3. Bài 1: Xin chào</span>
+              <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+            </button>
           </div>
         </div>
       </section>
@@ -273,7 +335,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               key={quest.title}
               type="button"
               onClick={quest.onClick}
-              className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-2 ${
+              className={`min-h-[44px] p-3.5 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-2.5 ${
                 quest.done
                   ? 'bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-300 dark:border-emerald-800/60'
                   : 'bg-[#FAF6EE] dark:bg-[#26221D] border-[#E6DFD1] dark:border-[#342F29] hover:border-[#C9372C]/50'
@@ -346,7 +408,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     type="button"
                     aria-pressed={active}
                     onClick={() => handleSelectDailyGoal(goal)}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-bold font-mono transition-colors cursor-pointer ${
+                    className={`min-h-[44px] min-w-[44px] px-3 py-2 rounded-lg text-xs font-bold font-mono transition-colors cursor-pointer ${
                       active
                         ? 'bg-white dark:bg-[#1C1A17] text-[#C9372C] dark:text-[#F87171] shadow-2xs'
                         : 'text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8]'
@@ -361,11 +423,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('reading')}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#C9372C] hover:bg-[#A62920] dark:bg-[#DC4B40] dark:hover:bg-[#E05C52] text-white text-xs font-bold transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-[#C9372C] hover:bg-[#A62920] dark:bg-[#DC4B40] dark:hover:bg-[#E05C52] text-white text-xs font-bold transition-colors cursor-pointer"
             >
-              <BookOpenText className="w-3.5 h-3.5" />
+              <BookOpenText className="w-3.5 h-3.5 shrink-0" />
               <span>Bài đọc phân cấp</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <ArrowRight className="w-3.5 h-3.5 shrink-0" />
             </button>
           </div>
         </div>
@@ -446,9 +508,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('practice')}
-              className="mt-1.5 text-xs font-semibold text-[#C9372C] dark:text-[#F87171] hover:underline inline-flex items-center gap-1 cursor-pointer"
+              className="mt-2 min-h-[44px] px-3 py-2 rounded-xl bg-[#FDF2F0] dark:bg-[#2A1C1A] border border-[#F2C9C4] dark:border-[#5C2B27] text-xs font-bold text-[#C9372C] dark:text-[#F87171] hover:bg-[#FCE6E2] dark:hover:bg-[#382320] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
             >
-              Ôn Flashcard ngay <ArrowRight className="w-3 h-3" />
+              <span>Ôn Flashcard ngay</span>
+              <ArrowRight className="w-3.5 h-3.5 shrink-0" />
             </button>
           </div>
         </div>
@@ -491,10 +554,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <button
                   type="button"
                   onClick={item.action}
-                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#C9372C] dark:text-[#F87171] hover:gap-2.5 transition-all cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-[#FAF6EE] dark:bg-[#26221D] border border-[#E6DFD1] dark:border-[#342F29] hover:border-[#C9372C]/50 text-sm font-semibold text-[#C9372C] dark:text-[#F87171] hover:gap-2.5 transition-all cursor-pointer"
                 >
                   <span>{item.cta}</span>
-                  <ArrowRight className="w-4 h-4" />
+                  <ArrowRight className="w-4 h-4 shrink-0" />
                 </button>
               </div>
             </div>
@@ -514,9 +577,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('lessons')}
-            className="text-xs sm:text-sm font-semibold text-[#C9372C] dark:text-[#F87171] hover:underline inline-flex items-center gap-1 cursor-pointer"
+            className="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#FAF6EE] dark:bg-[#26221D] border border-[#E6DFD1] dark:border-[#342F29] hover:border-[#C9372C]/50 text-xs sm:text-sm font-semibold text-[#C9372C] dark:text-[#F87171] inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0 transition-colors"
           >
-            Xem tất cả <ArrowRight className="w-4 h-4" />
+            <span>Xem tất cả</span>
+            <ArrowRight className="w-4 h-4 shrink-0" />
           </button>
         </div>
 
@@ -528,7 +592,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 key={lesson.id}
                 type="button"
                 onClick={() => onOpenLesson(lesson.id)}
-                className="text-left bg-white dark:bg-[#1C1A17] rounded-2xl border border-[#EAE3D5] dark:border-[#342F29] hover:border-[#C9372C]/50 dark:hover:border-[#F87171]/50 p-4 transition-all hover:shadow-sm cursor-pointer flex flex-col justify-between"
+                className="min-h-[44px] text-left bg-white dark:bg-[#1C1A17] rounded-2xl border border-[#EAE3D5] dark:border-[#342F29] hover:border-[#C9372C]/50 dark:hover:border-[#F87171]/50 p-4 transition-all hover:shadow-sm cursor-pointer flex flex-col justify-between"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-2">
@@ -580,56 +644,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </section>
 
-      {/* Daily Quests (Nhiệm vụ mỗi ngày) */}
-      <section className="bg-white dark:bg-[#1C1A17] rounded-2xl border border-[#EAE3D5] dark:border-[#342F29] p-4 sm:p-5 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <h3 className="text-sm sm:text-base font-extrabold text-[#1C1B18] dark:text-[#F3EFE8]">
-            🎯 Nhiệm vụ hôm nay
-          </h3>
-          <span className="text-xs font-bold text-[#C9372C] dark:text-[#F87171]">
-            {progress.dailyXp}/{progress.dailyGoalXp} XP
-          </span>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {[
-            {
-              title: 'Đạt mục tiêu XP ngày',
-              done: progress.dailyXp >= progress.dailyGoalXp,
-              progressText: `${Math.min(progress.dailyXp, progress.dailyGoalXp)}/${progress.dailyGoalXp} XP`,
-              onClick: () => onNavigate('practice'),
-            },
-            {
-              title: 'Luyện đọc hiểu phân cấp',
-              done: progress.completedReadingIds.length > 0,
-              progressText: `${progress.completedReadingIds.length} bài đã đọc`,
-              onClick: () => onNavigate('reading'),
-            },
-            {
-              title: 'Tập viết chữ Hán chuẩn nét',
-              done: progress.practicedHanzi.length >= 3,
-              progressText: `${progress.practicedHanzi.length}/3 chữ`,
-              onClick: () => onNavigate('writing'),
-            },
-          ].map((quest) => (
-            <button
-              key={quest.title}
-              type="button"
-              onClick={quest.onClick}
-              className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-2 ${
-                quest.done
-                  ? 'bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-300 dark:border-emerald-800/60'
-                  : 'bg-[#FAF6EE] dark:bg-[#26221D] border-[#E6DFD1] dark:border-[#342F29] hover:border-[#C9372C]/50'
-              }`}
-            >
-              <div>
-                <div className="text-xs font-bold text-[#1C1B18] dark:text-[#F3EFE8]">{quest.title}</div>
-                <div className="text-[11px] text-[#6E685E] dark:text-[#A39B8F] mt-0.5">{quest.progressText}</div>
-              </div>
-              <span className="text-sm">{quest.done ? '✅' : '➡️'}</span>
-            </button>
-          ))}
-        </div>
-      </section>
       {/* Backup & Restore Progress */}
       {(onExportProgress || onImportProgress) && (
         <section className="rounded-2xl bg-white dark:bg-[#1C1A17] border border-[#EAE3D5] dark:border-[#342F29] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -645,7 +659,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             {onExportProgress && (
               <button
                 type="button"
@@ -660,16 +674,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   URL.revokeObjectURL(url);
                   setBackupMessage('Đã xuất file sao lưu thành công!');
                 }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] border border-[#E5DDD0] dark:border-[#342F29] text-xs font-bold text-[#1C1B18] dark:text-[#F3EFE8] hover:border-[#C9372C]/50 cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2.5 rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] border border-[#E5DDD0] dark:border-[#342F29] text-xs font-bold text-[#1C1B18] dark:text-[#F3EFE8] hover:border-[#C9372C]/50 cursor-pointer"
               >
-                <Download className="w-3.5 h-3.5 text-[#C9372C] dark:text-[#F87171]" />
+                <Download className="w-4 h-4 text-[#C9372C] dark:text-[#F87171] shrink-0" />
                 <span>Xuất dữ liệu</span>
               </button>
             )}
 
             {onImportProgress && (
-              <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1D7A67] dark:bg-[#10B981] text-white dark:text-[#08241C] text-xs font-bold cursor-pointer hover:opacity-90">
-                <Upload className="w-3.5 h-3.5" />
+              <label className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2.5 rounded-xl bg-[#1D7A67] dark:bg-[#10B981] text-white dark:text-[#08241C] text-xs font-bold cursor-pointer hover:opacity-90">
+                <Upload className="w-4 h-4 shrink-0" />
                 <span>Khôi phục file</span>
                 <input
                   type="file"

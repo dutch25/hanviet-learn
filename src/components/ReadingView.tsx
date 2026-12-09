@@ -29,6 +29,8 @@ import type {
 } from '../types/learning';
 import { extractUniqueHanzi, speakChinese, stopSpeaking } from '../utils/speech';
 import { getVietnameseReading } from '../utils/vietnameseReading';
+import type { BackBarAction, ReadingViewContext } from '../types/navigation';
+import { BackBar } from './BackBar';
 import { SpeakButton, ToneHanzi, ToneLegendBar, TonePinyin } from './ToneText';
 import { ViewModeSwitcher } from './ViewModeSwitcher';
 
@@ -41,6 +43,9 @@ interface ReadingViewProps {
   onAddXp: (xp: number) => void;
   onOpenWritingChar: (char: string) => void;
   onUpdatePreferences: (patch: Partial<UserPreferences>) => void;
+  backAction?: BackBarAction;
+  preservedContext?: ReadingViewContext;
+  onContextChange?: (ctx: ReadingViewContext) => void;
 }
 
 interface SelectedTokenState {
@@ -58,19 +63,34 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
   onAddXp,
   onOpenWritingChar,
   onUpdatePreferences,
+  backAction,
+  preservedContext,
+  onContextChange,
 }) => {
-  const [levelFilter, setLevelFilter] = useState<'ALL' | HskLevel>('ALL');
-  const [internalPassageId, setInternalPassageId] = useState<string | null>(null);
+  const [levelFilter, setLevelFilter] = useState<'ALL' | HskLevel>(
+    preservedContext?.levelFilter ?? 'ALL'
+  );
+  const [internalPassageId, setInternalPassageId] = useState<string | null>(
+    preservedContext?.selectedPassageId ?? null
+  );
   const selectedPassageId = controlledPassageId !== undefined ? controlledPassageId : internalPassageId;
-  const [pinyinOverride, setPinyinOverride] = useState<{ pref: boolean; value: boolean } | null>(null);
+  const [pinyinOverride, setPinyinOverride] = useState<{ pref: boolean; value: boolean } | null>(
+    preservedContext?.pinyinOverride ?? null
+  );
   const showPinyin =
     pinyinOverride && pinyinOverride.pref === progress.preferences.showPinyin
       ? pinyinOverride.value
       : progress.preferences.showPinyin;
-  const [showTranslation, setShowTranslation] = useState<boolean>(true);
-  const [showGrammarNotes, setShowGrammarNotes] = useState<boolean>(true);
-  const [selectedToken, setSelectedToken] = useState<SelectedTokenState | null>(null);
-  const [flashcardIdx, setFlashcardIdx] = useState<number>(0);
+  const [showTranslation, setShowTranslation] = useState<boolean>(
+    preservedContext?.showTranslation ?? true
+  );
+  const [showGrammarNotes, setShowGrammarNotes] = useState<boolean>(
+    preservedContext?.showGrammarNotes ?? true
+  );
+  const [selectedToken, setSelectedToken] = useState<SelectedTokenState | null>(
+    preservedContext?.selectedToken ?? null
+  );
+  const [flashcardIdx, setFlashcardIdx] = useState<number>(preservedContext?.flashcardIdx ?? 0);
 
   // Audio sequential playback state & refs
   const [playingSentenceIdx, setPlayingSentenceIdx] = useState<number | null>(null);
@@ -79,8 +99,37 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
   const playbackSessionRef = useRef<number>(0);
 
   // Comprehension quiz state
-  const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
+  const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>(
+    preservedContext?.quizAnswers ?? {}
+  );
   const [awardedQuizIds, setAwardedQuizIds] = useState<Record<string, boolean>>({});
+  const onContextChangeRef = useRef(onContextChange);
+
+  useEffect(() => {
+    onContextChangeRef.current = onContextChange;
+  }, [onContextChange]);
+
+  useEffect(() => {
+    onContextChangeRef.current?.({
+      levelFilter,
+      selectedPassageId,
+      flashcardIdx,
+      pinyinOverride,
+      showTranslation,
+      showGrammarNotes,
+      selectedToken,
+      quizAnswers,
+    });
+  }, [
+    levelFilter,
+    selectedPassageId,
+    flashcardIdx,
+    pinyinOverride,
+    showTranslation,
+    showGrammarNotes,
+    selectedToken,
+    quizAnswers,
+  ]);
 
   const clearAudioTimer = () => {
     if (audioTimerRef.current !== null) {
@@ -198,6 +247,14 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
 
     return (
       <div className="space-y-6">
+        {backAction && (
+          <BackBar
+            label={backAction.label}
+            contextTag={backAction.sublabel}
+            onBack={backAction.onBack}
+          />
+        )}
+
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <span className="text-xs font-bold uppercase tracking-wider text-[#1D7A67] dark:text-[#34D399]">
@@ -222,7 +279,7 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
                   key={lvl}
                   type="button"
                   onClick={() => setLevelFilter(lvl)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  className={`min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                     levelFilter === lvl
                       ? 'bg-white dark:bg-[#1C1A17] text-[#C9372C] dark:text-[#F87171] shadow-xs'
                       : 'text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8]'
@@ -244,19 +301,12 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
             );
 
             return (
-              <div
+              <button
                 key={passage.id}
+                type="button"
                 onClick={() => handleOpenPassage(passage.id)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    handleOpenPassage(passage.id);
-                  }
-                }}
                 data-testid={`reading-card-${passage.id}`}
-                className="group bg-white dark:bg-[#1C1A17] rounded-3xl border border-[#EAE3D5] dark:border-[#342F29] hover:border-[#C9372C]/50 dark:hover:border-[#F87171]/50 p-6 shadow-2xs hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-4 text-left"
+                className="w-full group bg-white dark:bg-[#1C1A17] rounded-3xl border border-[#EAE3D5] dark:border-[#342F29] hover:border-[#C9372C]/50 dark:hover:border-[#F87171]/50 p-6 shadow-2xs hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-4 text-left"
               >
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -309,7 +359,7 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
                     Đọc bài này →
                   </span>
                 </div>
-              </div>
+              </button>
             );
           })}
         </div>
@@ -337,6 +387,132 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
   const inspectedChars = selectedToken ? extractUniqueHanzi(selectedToken.token.hanzi) : [];
   const isInspectedMastered = inspectedVocab ? progress.masteredVocabIds.includes(inspectedVocab.id) : false;
 
+  const renderInlineWordInspector = (tokenState: SelectedTokenState) => {
+    const inlineVocab =
+      tokenState.token.vocabId && VOCAB_BY_ID[tokenState.token.vocabId]
+        ? VOCAB_BY_ID[tokenState.token.vocabId]
+        : null;
+    const inlineChars = extractUniqueHanzi(tokenState.token.hanzi);
+    const inlineMastered = inlineVocab
+      ? progress.masteredVocabIds.includes(inlineVocab.id)
+      : false;
+
+    return (
+      <div
+        data-testid="word-inspector-inline"
+        className="lg:hidden rounded-2xl bg-[#FBF9F5] dark:bg-[#25221E] border border-[#C9372C]/35 dark:border-[#F87171]/40 p-4 space-y-3 shadow-xs"
+      >
+        <div className="flex items-start justify-between gap-2.5">
+          <div className="min-w-0 space-y-1">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[#1D7A67] dark:text-[#34D399]">
+              Tra từ tại chỗ
+            </div>
+            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+              <span className="font-hanzi text-2xl sm:text-3xl font-bold text-[#1C1B18] dark:text-[#F3EFE8]">
+                <ToneHanzi
+                  hanzi={tokenState.token.hanzi}
+                  tones={tokenState.token.tones}
+                  enabled={progress.preferences.toneColors}
+                />
+              </span>
+              <span className="font-mono text-sm font-bold text-[#C9372C] dark:text-[#F87171]">
+                <TonePinyin
+                  pinyin={tokenState.token.pinyin}
+                  enabled={progress.preferences.toneColors}
+                />
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {tokenState.token.pinyin && (
+                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[#E6F4F1] dark:bg-[#132E27] border border-[#B4DFD5] dark:border-[#245E4F] text-[#146353] dark:text-[#6EE7B7]">
+                  Đọc: {getVietnameseReading(tokenState.token.pinyin, inlineVocab?.id)}
+                </span>
+              )}
+              {inlineVocab && (
+                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#F4EFE6] dark:bg-[#1C1A17] text-[#5C574F] dark:text-[#B8B0A4]">
+                  {inlineVocab.level} · {inlineVocab.partOfSpeech}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setSelectedToken(null)}
+            className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl bg-white dark:bg-[#1C1A17] border border-[#E5DDD0] dark:border-[#342F29] text-sm font-bold text-[#7A7368] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8] cursor-pointer shrink-0"
+            aria-label="Đóng giải thích từ"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="p-3 rounded-xl bg-white dark:bg-[#1C1A17] border border-[#EAE3D5] dark:border-[#342F29]">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-[#7A7368] dark:text-[#B8B0A4]">
+            Nghĩa tiếng Việt
+          </div>
+          <p className="text-sm sm:text-base font-bold text-[#1C1B18] dark:text-[#F3EFE8] mt-0.5">
+            {tokenState.token.meaning || inlineVocab?.meaning || 'Đang cập nhật'}
+          </p>
+        </div>
+
+        {inlineVocab && (inlineVocab.radicalsNote || inlineVocab.mnemonic) && (
+          <div className="space-y-2 text-xs">
+            {inlineVocab.radicalsNote && (
+              <div className="px-3 py-2.5 rounded-xl bg-[#F4EFE6]/90 dark:bg-[#1C1A17] text-[#4A453E] dark:text-[#D5CEC3]">
+                <strong className="text-[#1C1B18] dark:text-[#F3EFE8]">Chiết tự:</strong>{' '}
+                {inlineVocab.radicalsNote}
+              </div>
+            )}
+            {inlineVocab.mnemonic && (
+              <div className="px-3 py-2.5 rounded-xl bg-[#FEF9EC] dark:bg-[#2E2513] border border-[#F5DFA6] dark:border-[#6B501B] text-[#6E4B12] dark:text-[#FDE68A]">
+                <strong className="text-[#9A630E] dark:text-[#FBBF24]">Mẹo nhớ:</strong>{' '}
+                {inlineVocab.mnemonic}
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="pt-2 border-t border-[#EAE3D5] dark:border-[#342F29] flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <SpeakButton
+              text={tokenState.token.hanzi}
+              rate={progress.preferences.speechRate}
+              size="md"
+              label="Nghe từ"
+            />
+            {inlineChars.map((ch) => (
+              <button
+                key={ch}
+                type="button"
+                onClick={() => onOpenWritingChar(ch)}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-[#1C1A17] text-[#1C1B18] dark:text-[#F3EFE8] border border-[#E5DDD0] dark:border-[#342F29] hover:border-[#C9372C]/45 dark:hover:border-[#F87171]/45 cursor-pointer transition-colors"
+                title={`Tập viết chữ ${ch}`}
+              >
+                <PenTool className="w-3.5 h-3.5 text-[#C9372C] dark:text-[#F87171] shrink-0" />
+                <span>Tập viết {ch}</span>
+              </button>
+            ))}
+          </div>
+
+          {inlineVocab && (
+            <button
+              type="button"
+              onClick={() => onToggleMasteredVocab(inlineVocab.id)}
+              className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                inlineMastered
+                  ? 'bg-[#E6F4F1] dark:bg-[#132E27] text-[#146353] dark:text-[#6EE7B7] border-[#B4DFD5] dark:border-[#245E4F]'
+                  : 'bg-[#1D7A67] dark:bg-[#10B981] text-white dark:text-[#08241C] border-transparent hover:opacity-90'
+              }`}
+            >
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              <span>{inlineMastered ? '✓ Đã thuộc' : '+ Thuộc'}</span>
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  };
+
   const renderSentenceTokens = (sentence: ReadingSentence, isCompact: boolean) => (
     <div className="flex flex-wrap items-end gap-x-1.5 gap-y-2 leading-relaxed">
       {sentence.tokens.map((tok, tIdx) => {
@@ -362,7 +538,7 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
             type="button"
             onClick={() => handleSelectToken(sentence.id, tIdx, tok)}
             title={`Tra từ: ${tok.hanzi}${tok.meaning ? ` (${tok.meaning})` : ''}`}
-            className={`group inline-flex flex-col items-center px-1.5 py-1 rounded-xl transition-all cursor-pointer ${
+            className={`group inline-flex flex-col items-center justify-center min-h-[44px] min-w-[40px] px-2 py-1.5 rounded-xl transition-all cursor-pointer ${
               isSelected
                 ? 'bg-[#C9372C]/12 dark:bg-[#F87171]/20 ring-2 ring-[#C9372C] dark:ring-[#F87171] shadow-2xs'
                 : 'hover:bg-[#F4EFE6] dark:hover:bg-[#26221D]'
@@ -396,40 +572,57 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Top Bar: Back + Quick Passage Switch */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <button
-          type="button"
-          onClick={() => handleOpenPassage(null)}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-[#1C1A17] border border-[#EAE3D5] dark:border-[#342F29] text-xs font-semibold text-[#3A3731] dark:text-[#E5DFD5] hover:border-[#C9372C]/45 dark:hover:border-[#F87171]/45 cursor-pointer transition-colors"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Danh sách bài đọc</span>
-        </button>
-
-        <div className="flex items-center gap-2">
-          {prevPassage && (
+      {/* Sticky Top BackBar */}
+      {backAction ? (
+        <BackBar
+          label={backAction.label}
+          contextTag={backAction.sublabel ?? selectedPassage.title}
+          onBack={backAction.onBack}
+          rightSlot={
             <button
               type="button"
-              onClick={() => handleOpenPassage(prevPassage.id)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#F4EFE6] dark:bg-[#26221D] text-xs font-medium text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8] cursor-pointer"
+              onClick={() => handleOpenPassage(null)}
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-white dark:bg-[#1C1A17] border border-[#E5DDD0] dark:border-[#342F29] hover:border-[#C9372C]/45 dark:hover:border-[#F87171]/45 text-xs font-bold text-[#3A3731] dark:text-[#E5DFD5] cursor-pointer transition-colors"
             >
-              <ChevronLeft className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Bài trước</span>
+              <span>Danh sách bài đọc</span>
             </button>
-          )}
-          {nextPassage && (
-            <button
-              type="button"
-              onClick={() => handleOpenPassage(nextPassage.id)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#F4EFE6] dark:bg-[#26221D] text-xs font-medium text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8] cursor-pointer"
-            >
-              <span className="hidden sm:inline">Bài tiếp</span>
-              <ChevronRight className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
-      </div>
+          }
+        />
+      ) : (
+        <BackBar
+          label="Danh sách bài đọc"
+          contextTag={selectedPassage.title}
+          onBack={() => handleOpenPassage(null)}
+          rightSlot={
+            (prevPassage || nextPassage) ? (
+              <div className="flex items-center gap-2">
+                {prevPassage && (
+                  <button
+                    type="button"
+                    onClick={() => handleOpenPassage(prevPassage.id)}
+                    className="inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] px-3 py-2 rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] text-xs font-semibold text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8] cursor-pointer"
+                    aria-label="Bài trước"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                    <span className="hidden sm:inline">Bài trước</span>
+                  </button>
+                )}
+                {nextPassage && (
+                  <button
+                    type="button"
+                    onClick={() => handleOpenPassage(nextPassage.id)}
+                    className="inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] px-3 py-2 rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] text-xs font-semibold text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8] cursor-pointer"
+                    aria-label="Bài tiếp"
+                  >
+                    <span className="hidden sm:inline">Bài tiếp</span>
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            ) : undefined
+          }
+        />
+      )}
 
       {/* Passage Header Card */}
       <div className="bg-white dark:bg-[#1C1A17] rounded-3xl border border-[#EAE3D5] dark:border-[#342F29] p-5 sm:p-6 shadow-2xs space-y-4">
@@ -469,12 +662,12 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             {playingSentenceIdx === null ? (
               <button
                 type="button"
                 onClick={() => playPassageSequentially(selectedPassage, 0)}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#C9372C] dark:bg-[#DC4B40] hover:bg-[#A62920] dark:hover:bg-[#E05C52] text-white text-xs font-bold shadow-xs cursor-pointer transition-colors"
+                className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-[#C9372C] dark:bg-[#DC4B40] hover:bg-[#A62920] dark:hover:bg-[#E05C52] text-white text-xs font-bold shadow-xs cursor-pointer transition-colors"
               >
                 <Play className="w-3.5 h-3.5 fill-current" />
                 <span>Nghe toàn bài</span>
@@ -483,7 +676,7 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
               <button
                 type="button"
                 onClick={stopPassageAudio}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#1C1B18] dark:bg-[#F3EFE8] text-white dark:text-[#1C1B18] text-xs font-bold shadow-xs cursor-pointer transition-colors"
+                className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-[#1C1B18] dark:bg-[#F3EFE8] text-white dark:text-[#1C1B18] text-xs font-bold shadow-xs cursor-pointer transition-colors"
               >
                 <Square className="w-3.5 h-3.5 fill-current" />
                 <span>Dừng phát</span>
@@ -511,7 +704,7 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
                 })
               }
               aria-pressed={showPinyin}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+              className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
                 showPinyin
                   ? 'bg-[#1D7A67]/10 dark:bg-[#34D399]/15 text-[#1D7A67] dark:text-[#34D399] border-[#1D7A67]/30 dark:border-[#34D399]/35'
                   : 'bg-[#FBF9F5] dark:bg-[#25221E] text-[#5C574F] dark:text-[#B8B0A4] border-[#E5DDD0] dark:border-[#342F29]'
@@ -525,7 +718,7 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
               type="button"
               onClick={() => setShowTranslation((v) => !v)}
               aria-pressed={showTranslation}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+              className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
                 showTranslation
                   ? 'bg-[#2B5EB8]/10 dark:bg-[#60A5FA]/15 text-[#2B5EB8] dark:text-[#60A5FA] border-[#2B5EB8]/30 dark:border-[#60A5FA]/35'
                   : 'bg-[#FBF9F5] dark:bg-[#25221E] text-[#5C574F] dark:text-[#B8B0A4] border-[#E5DDD0] dark:border-[#342F29]'
@@ -539,7 +732,7 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
               type="button"
               onClick={() => setShowGrammarNotes((v) => !v)}
               aria-pressed={showGrammarNotes}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
+              className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
                 showGrammarNotes
                   ? 'bg-[#FEF9EC] dark:bg-[#2E2513] text-[#9A630E] dark:text-[#FDE68A] border-[#F5DFA6] dark:border-[#6B501B]'
                   : 'bg-[#FBF9F5] dark:bg-[#25221E] text-[#5C574F] dark:text-[#B8B0A4] border-[#E5DDD0] dark:border-[#342F29]'
@@ -603,51 +796,9 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
 
                     {renderSentenceTokens(sentence, true)}
 
-                    {selectedToken && selectedToken.sentenceId === sentence.id && (
-                      <div className="rounded-xl bg-[#FBF9F5] dark:bg-[#25221E] border border-[#C9372C]/35 dark:border-[#F87171]/40 p-3.5 space-y-2 shadow-xs">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-                            <span className="font-hanzi text-2xl font-bold text-[#1C1B18] dark:text-[#F3EFE8]">
-                              {selectedToken.token.hanzi}
-                            </span>
-                            <span className="font-mono text-sm font-bold text-[#C9372C] dark:text-[#F87171]">
-                              {selectedToken.token.pinyin}
-                            </span>
-                            <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-[#E6F4F1] dark:bg-[#132E27] text-[#146353] dark:text-[#6EE7B7]">
-                              Đọc: {getVietnameseReading(selectedToken.token.pinyin)}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <SpeakButton
-                              text={selectedToken.token.hanzi}
-                              rate={progress.preferences.speechRate}
-                              size="sm"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => onOpenWritingChar(Array.from(selectedToken.token.hanzi)[0])}
-                              className="p-1.5 rounded-lg bg-white dark:bg-[#1C1A17] border border-[#E5DDD0] dark:border-[#342F29] text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#C9372C] cursor-pointer"
-                              title="Tập viết chữ này"
-                            >
-                              <PenTool className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setSelectedToken(null)}
-                              className="px-2 py-1 rounded-lg text-xs font-bold text-[#7A7368] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8] cursor-pointer"
-                              aria-label="Đóng giải thích từ"
-                            >
-                              ✕
-                            </button>
-                          </div>
-                        </div>
-                        {selectedToken.token.meaning && (
-                          <div className="text-sm sm:text-base font-bold text-[#1C1B18] dark:text-[#F3EFE8]">
-                            {selectedToken.token.meaning}
-                          </div>
-                        )}
-                      </div>
-                    )}
+                    {selectedToken &&
+                      selectedToken.sentenceId === sentence.id &&
+                      renderInlineWordInspector(selectedToken)}
 
                     {showTranslation && (
                       <p className="text-sm text-[#3A3731] dark:text-[#E5DFD5] pt-1 border-t border-[#F4EFE6] dark:border-[#2B2621]">
@@ -669,11 +820,12 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
             /* FLASHCARD / SENTENCE-BY-SENTENCE FOCUS MODE */
             currentSentence && (
               <div className="space-y-4">
-                <div className="flex items-center justify-between text-xs text-[#5C574F] dark:text-[#B8B0A4]">
+                <div className="flex items-center justify-between gap-2 text-xs text-[#5C574F] dark:text-[#B8B0A4]">
                   <span className="font-bold text-[#1C1B18] dark:text-[#F3EFE8]">
                     Câu {safeFlashcardIdx + 1} / {selectedPassage.sentences.length}
                   </span>
-                  <span>Nhấn vào từng từ để tra nghĩa chi tiết bên cạnh</span>
+                  <span className="lg:hidden">Nhấn vào từng từ để tra nghĩa ngay bên dưới</span>
+                  <span className="hidden lg:inline">Nhấn vào từng từ để tra nghĩa chi tiết bên cạnh</span>
                 </div>
 
                 <div className="w-full h-1.5 rounded-full bg-[#EAE3D5] dark:bg-[#2A2621] overflow-hidden">
@@ -728,7 +880,7 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setShowTranslation(true)}
-                      className="text-xs font-semibold text-[#2B5EB8] dark:text-[#60A5FA] hover:underline cursor-pointer"
+                      className="inline-flex items-center min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold text-[#2B5EB8] dark:text-[#60A5FA] hover:underline cursor-pointer"
                     >
                       👁️ Hiện dịch nghĩa để kiểm tra
                     </button>
@@ -742,12 +894,16 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
                   )}
                 </div>
 
+                {selectedToken &&
+                  selectedToken.sentenceId === currentSentence.id &&
+                  renderInlineWordInspector(selectedToken)}
+
                 <div className="flex items-center justify-between gap-3">
                   <button
                     type="button"
                     disabled={safeFlashcardIdx === 0}
                     onClick={() => setFlashcardIdx((i) => Math.max(0, i - 1))}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold bg-white dark:bg-[#1C1A17] text-[#1C1B18] dark:text-[#F3EFE8] border border-[#EAE3D5] dark:border-[#342F29] hover:border-[#C9372C]/40 dark:hover:border-[#F87171]/40 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-4 py-2 rounded-xl text-sm font-semibold bg-white dark:bg-[#1C1A17] text-[#1C1B18] dark:text-[#F3EFE8] border border-[#EAE3D5] dark:border-[#342F29] hover:border-[#C9372C]/40 dark:hover:border-[#F87171]/40 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
                   >
                     <ChevronLeft className="w-4 h-4" />
                     <span>Trước</span>
@@ -759,7 +915,7 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
                     onClick={() =>
                       setFlashcardIdx((i) => Math.min(selectedPassage.sentences.length - 1, i + 1))
                     }
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold bg-[#C9372C] dark:bg-[#DC4B40] text-white hover:bg-[#A62920] dark:hover:bg-[#E05C52] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-4 py-2 rounded-xl text-sm font-semibold bg-[#C9372C] dark:bg-[#DC4B40] text-white hover:bg-[#A62920] dark:hover:bg-[#E05C52] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
                   >
                     <span>Sau</span>
                     <ChevronRight className="w-4 h-4" />
@@ -770,8 +926,8 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
           )}
         </div>
 
-        {/* RIGHT: Pleco/DuChinese-style Word Inspector */}
-        <aside className="lg:col-span-5 xl:col-span-4 lg:sticky lg:top-20">
+        {/* RIGHT: Pleco/DuChinese-style Word Inspector (lg+ sidebar) */}
+        <aside className="hidden lg:block lg:col-span-5 xl:col-span-4 lg:sticky lg:top-20">
           {selectedToken ? (
             <div
               data-testid="word-inspector"
@@ -856,15 +1012,15 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
               {/* Writing buttons & Mastery Toggle */}
               <div className="pt-2 border-t border-[#F1EAE0] dark:border-[#2B2621] space-y-3">
                 {inspectedChars.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-2.5">
                     {inspectedChars.map((ch) => (
                       <button
                         key={ch}
                         type="button"
                         onClick={() => onOpenWritingChar(ch)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-[#F4EFE6] dark:bg-[#26221D] text-[#1C1B18] dark:text-[#F3EFE8] border border-[#E5DDD0] dark:border-[#342F29] hover:border-[#C9372C]/45 dark:hover:border-[#F87171]/45 cursor-pointer transition-colors"
+                        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#F4EFE6] dark:bg-[#26221D] text-[#1C1B18] dark:text-[#F3EFE8] border border-[#E5DDD0] dark:border-[#342F29] hover:border-[#C9372C]/45 dark:hover:border-[#F87171]/45 cursor-pointer transition-colors"
                       >
-                        <PenTool className="w-3 h-3 text-[#C9372C] dark:text-[#F87171]" />
+                        <PenTool className="w-3.5 h-3.5 text-[#C9372C] dark:text-[#F87171]" />
                         <span>Tập viết {ch}</span>
                       </button>
                     ))}
@@ -875,7 +1031,7 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onToggleMasteredVocab(inspectedVocab.id)}
-                    className={`w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
+                    className={`w-full inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
                       isInspectedMastered
                         ? 'bg-[#E6F4F1] dark:bg-[#132E27] text-[#146353] dark:text-[#6EE7B7] border-[#B4DFD5] dark:border-[#245E4F]'
                         : 'bg-[#1D7A67] dark:bg-[#10B981] text-white dark:text-[#08241C] border-transparent hover:opacity-90'
@@ -922,7 +1078,7 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
             type="button"
             onClick={() => onMarkReadingCompleted(selectedPassage.id)}
             disabled={isCompleted}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all ${
+            className={`inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl text-xs font-bold transition-all ${
               isCompleted
                 ? 'bg-[#E6F4F1] dark:bg-[#132E27] text-[#146353] dark:text-[#6EE7B7] border border-[#B4DFD5] dark:border-[#245E4F] cursor-default'
                 : 'bg-[#1D7A67] dark:bg-[#10B981] text-white dark:text-[#08241C] hover:opacity-90 shadow-xs cursor-pointer'
@@ -984,7 +1140,7 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
                         type="button"
                         disabled={isAnswered}
                         onClick={() => handleAnswerQuiz(q.id, optIdx, q.correctIndex)}
-                        className={`w-full text-left px-3.5 py-2.5 rounded-xl border text-xs transition-colors ${optionStyle} ${
+                        className={`w-full min-h-[44px] text-left px-3.5 py-2.5 rounded-xl border text-xs transition-colors ${optionStyle} ${
                           isAnswered ? 'cursor-default' : 'cursor-pointer'
                         }`}
                       >
@@ -1012,14 +1168,37 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
       </div>
 
       {/* Bottom Reading Navigation */}
-      <div className="pt-2 flex items-center justify-between gap-3">
+      <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
           onClick={() => handleOpenPassage(null)}
-          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white dark:bg-[#1C1A17] border border-[#EAE3D5] dark:border-[#342F29] text-sm font-semibold text-[#1C1B18] dark:text-[#F3EFE8] hover:border-[#C9372C]/50 cursor-pointer"
+          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2.5 rounded-xl bg-white dark:bg-[#1C1A17] border border-[#EAE3D5] dark:border-[#342F29] text-sm font-semibold text-[#1C1B18] dark:text-[#F3EFE8] hover:border-[#C9372C]/50 cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" /> Về danh sách bài đọc
         </button>
+
+        <div className="flex items-center gap-2">
+          {prevPassage && (
+            <button
+              type="button"
+              onClick={() => handleOpenPassage(prevPassage.id)}
+              className="inline-flex items-center justify-center gap-1 min-h-[44px] px-3.5 py-2 rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] text-xs font-semibold text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8] cursor-pointer"
+            >
+              <ChevronLeft className="w-4 h-4" />
+              <span>Bài trước</span>
+            </button>
+          )}
+          {nextPassage && (
+            <button
+              type="button"
+              onClick={() => handleOpenPassage(nextPassage.id)}
+              className="inline-flex items-center justify-center gap-1 min-h-[44px] px-3.5 py-2 rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] text-xs font-semibold text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8] cursor-pointer"
+            >
+              <span>Bài tiếp</span>
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

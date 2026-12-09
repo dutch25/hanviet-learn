@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
   ChevronLeft,
@@ -11,7 +11,9 @@ import {
 import { CHARACTER_FORMATION_TYPES, RADICALS_DATA, STROKE_ORDER_RULES } from '../data/radicalsData';
 import { VOCAB_DATA } from '../data/vocabData';
 import type { RadicalItem, ReadingViewMode, UserPreferences, VocabItem } from '../types/learning';
+import type { BackBarAction, RadicalsViewContext } from '../types/navigation';
 import { extractUniqueHanzi, speakChinese } from '../utils/speech';
+import { BackBar } from './BackBar';
 import { SpeakButton } from './ToneText';
 import { ViewModeSwitcher } from './ViewModeSwitcher';
 
@@ -20,6 +22,9 @@ interface RadicalsViewProps {
   onOpenWritingChar: (char: string) => void;
   readingViewMode?: ReadingViewMode;
   onUpdatePreferences?: (patch: Partial<UserPreferences>) => void;
+  backAction?: BackBarAction;
+  preservedContext?: RadicalsViewContext;
+  onContextChange?: (ctx: RadicalsViewContext) => void;
 }
 
 const CATEGORIES = ['Tất cả', 'Con người', 'Tự nhiên', 'Đời sống', 'Hành động'] as const;
@@ -55,6 +60,7 @@ function getMatchingVocabsForRadical(radical: RadicalItem): VocabItem[] {
 
 interface RadicalFlashcardDeckProps {
   items: RadicalItem[];
+  initialRadicalId?: string;
   speechRate: number;
   onOpenWritingChar: (char: string) => void;
   onSelectRadical: (item: RadicalItem) => void;
@@ -62,6 +68,7 @@ interface RadicalFlashcardDeckProps {
 
 const RadicalFlashcardDeck: React.FC<RadicalFlashcardDeckProps> = ({
   items,
+  initialRadicalId,
   speechRate,
   onOpenWritingChar,
   onSelectRadical,
@@ -85,6 +92,7 @@ const RadicalFlashcardDeck: React.FC<RadicalFlashcardDeckProps> = ({
     <RadicalFlashcardDeckInner
       key={itemsSignature}
       items={items}
+      initialRadicalId={initialRadicalId}
       speechRate={speechRate}
       onOpenWritingChar={onOpenWritingChar}
       onSelectRadical={onSelectRadical}
@@ -94,11 +102,16 @@ const RadicalFlashcardDeck: React.FC<RadicalFlashcardDeckProps> = ({
 
 const RadicalFlashcardDeckInner: React.FC<RadicalFlashcardDeckProps> = ({
   items,
+  initialRadicalId,
   speechRate,
   onOpenWritingChar,
   onSelectRadical,
 }) => {
-  const [cardIndex, setCardIndex] = useState(0);
+  const [cardIndex, setCardIndex] = useState(() => {
+    if (!initialRadicalId) return 0;
+    const idx = items.findIndex((item) => item.id === initialRadicalId);
+    return idx >= 0 ? idx : 0;
+  });
   const [flipped, setFlipped] = useState(false);
 
   const total = items.length;
@@ -186,7 +199,7 @@ const RadicalFlashcardDeckInner: React.FC<RadicalFlashcardDeckProps> = ({
         <button
           type="button"
           onClick={toggleFlip}
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border bg-white dark:bg-[#1C1A17] text-[#1C1B18] dark:text-[#F3EFE8] border-[#E5DDD0] dark:border-[#342F29] hover:border-[#C9372C]/40 dark:hover:border-[#F87171]/40 font-medium transition-colors cursor-pointer"
+          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl border bg-white dark:bg-[#1C1A17] text-[#1C1B18] dark:text-[#F3EFE8] border-[#E5DDD0] dark:border-[#342F29] hover:border-[#C9372C]/40 dark:hover:border-[#F87171]/40 font-semibold transition-colors cursor-pointer"
         >
           <RotateCw className="w-3.5 h-3.5" />
           <span>Lật thẻ</span>
@@ -321,7 +334,7 @@ const RadicalFlashcardDeckInner: React.FC<RadicalFlashcardDeckProps> = ({
                           <p className="text-[11px] text-[#5C574F] dark:text-[#B8B0A4] truncate">{ex.breakdown}</p>
                         </div>
                       </div>
-                      <div className="flex items-center gap-1 shrink-0">
+                      <div className="flex items-center gap-2.5 shrink-0" onClick={(e) => e.stopPropagation()}>
                         <SpeakButton text={ex.hanzi} rate={speechRate} size="sm" />
                         <button
                           type="button"
@@ -329,10 +342,12 @@ const RadicalFlashcardDeckInner: React.FC<RadicalFlashcardDeckProps> = ({
                             e.stopPropagation();
                             onOpenWritingChar(ex.hanzi);
                           }}
-                          className="p-1.5 rounded-lg bg-[#F4EFE6] dark:bg-[#26221D] border border-[#E5DDD0] dark:border-[#342F29] text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#C9372C] dark:hover:text-[#F87171] hover:border-[#C9372C]/40 dark:hover:border-[#F87171]/40 transition-colors cursor-pointer"
+                          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 py-2 rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] border border-[#E5DDD0] dark:border-[#342F29] text-xs font-semibold text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#C9372C] dark:hover:text-[#F87171] hover:border-[#C9372C]/40 dark:hover:border-[#F87171]/40 transition-colors cursor-pointer"
                           title={`Tập viết chữ ${ex.hanzi}`}
+                          aria-label={`Tập viết chữ ${ex.hanzi}`}
                         >
-                          <PenTool className="w-3.5 h-3.5" />
+                          <PenTool className="w-3.5 h-3.5 shrink-0" />
+                          <span>Viết</span>
                         </button>
                       </div>
                     </div>
@@ -360,7 +375,7 @@ const RadicalFlashcardDeckInner: React.FC<RadicalFlashcardDeckProps> = ({
           type="button"
           onClick={goPrev}
           disabled={total <= 1}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold bg-white dark:bg-[#1C1A17] text-[#1C1B18] dark:text-[#F3EFE8] border border-[#EAE3D5] dark:border-[#342F29] hover:border-[#C9372C]/40 dark:hover:border-[#F87171]/40 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer transition-colors"
+          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-4 py-2 rounded-xl text-sm font-semibold bg-white dark:bg-[#1C1A17] text-[#1C1B18] dark:text-[#F3EFE8] border border-[#EAE3D5] dark:border-[#342F29] hover:border-[#C9372C]/40 dark:hover:border-[#F87171]/40 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer transition-colors"
         >
           <ChevronLeft className="w-4 h-4" />
           <span>Trước</span>
@@ -389,7 +404,7 @@ const RadicalFlashcardDeckInner: React.FC<RadicalFlashcardDeckProps> = ({
           type="button"
           onClick={goNext}
           disabled={total <= 1}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold bg-[#C9372C] dark:bg-[#DC4B40] text-white hover:bg-[#A62920] dark:hover:bg-[#E05C52] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer transition-colors"
+          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-4 py-2 rounded-xl text-sm font-semibold bg-[#C9372C] dark:bg-[#DC4B40] text-white hover:bg-[#A62920] dark:hover:bg-[#E05C52] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer transition-colors"
         >
           <span>Sau</span>
           <ChevronRight className="w-4 h-4" />
@@ -404,11 +419,29 @@ export const RadicalsView: React.FC<RadicalsViewProps> = ({
   onOpenWritingChar,
   readingViewMode,
   onUpdatePreferences,
+  backAction,
+  preservedContext,
+  onContextChange,
 }) => {
-  const [selectedCategory, setSelectedCategory] = useState<(typeof CATEGORIES)[number]>('Tất cả');
-  const [selectedRadical, setSelectedRadical] = useState<RadicalItem>(RADICALS_DATA[0]);
-  const [activeSection, setActiveSection] = useState<'radicals' | 'rules'>('radicals');
+  const [selectedCategory, setSelectedCategory] = useState<(typeof CATEGORIES)[number]>(
+    preservedContext?.selectedCategory ?? 'Tất cả'
+  );
+  const [selectedRadical, setSelectedRadical] = useState<RadicalItem>(
+    () =>
+      RADICALS_DATA.find((r) => r.id === preservedContext?.selectedRadicalId) ?? RADICALS_DATA[0]
+  );
+  const [activeSection, setActiveSection] = useState<'radicals' | 'rules'>(
+    preservedContext?.activeSection ?? 'radicals'
+  );
   const [localViewMode, setLocalViewMode] = useState<ReadingViewMode>('list');
+
+  const listTopRef = useRef<HTMLDivElement>(null);
+  const detailPanelRef = useRef<HTMLDivElement>(null);
+  const onContextChangeRef = useRef(onContextChange);
+
+  useEffect(() => {
+    onContextChangeRef.current = onContextChange;
+  }, [onContextChange]);
 
   const currentViewMode = readingViewMode ?? localViewMode;
 
@@ -430,6 +463,23 @@ export const RadicalsView: React.FC<RadicalsViewProps> = ({
     [filteredRadicals, selectedRadical]
   );
 
+  useEffect(() => {
+    onContextChangeRef.current?.({
+      selectedCategory,
+      selectedRadicalId: activeRadical.id,
+      activeSection,
+    });
+  }, [selectedCategory, activeRadical.id, activeSection]);
+
+  const handleSelectRadicalFromList = (item: RadicalItem) => {
+    setSelectedRadical(item);
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      window.requestAnimationFrame(() => {
+        detailPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    }
+  };
+
   const matchingVocabs = useMemo(
     () => getMatchingVocabsForRadical(activeRadical),
     [activeRadical]
@@ -437,6 +487,14 @@ export const RadicalsView: React.FC<RadicalsViewProps> = ({
 
   return (
     <div className="space-y-6">
+      {backAction && (
+        <BackBar
+          label={backAction.label}
+          contextTag={backAction.sublabel}
+          onBack={backAction.onBack}
+        />
+      )}
+
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
@@ -455,7 +513,7 @@ export const RadicalsView: React.FC<RadicalsViewProps> = ({
           <button
             type="button"
             onClick={() => setActiveSection('radicals')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+            className={`min-h-[44px] px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
               activeSection === 'radicals'
                 ? 'bg-white dark:bg-[#1C1A17] text-[#C9372C] dark:text-[#F87171] shadow-xs'
                 : 'text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8]'
@@ -466,7 +524,7 @@ export const RadicalsView: React.FC<RadicalsViewProps> = ({
           <button
             type="button"
             onClick={() => setActiveSection('rules')}
-            className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+            className={`min-h-[44px] px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
               activeSection === 'rules'
                 ? 'bg-white dark:bg-[#1C1A17] text-[#C9372C] dark:text-[#F87171] shadow-xs'
                 : 'text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8]'
@@ -487,7 +545,7 @@ export const RadicalsView: React.FC<RadicalsViewProps> = ({
                   key={cat}
                   type="button"
                   onClick={() => setSelectedCategory(cat)}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
+                  className={`min-h-[44px] px-4 py-2 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
                     selectedCategory === cat
                       ? 'bg-[#1C1B18] dark:bg-[#F3EFE8] text-white dark:text-[#1C1B18] border-[#1C1B18] dark:border-[#F3EFE8]'
                       : 'bg-white dark:bg-[#1C1A17] text-[#5C574F] dark:text-[#B8B0A4] border-[#E5DDD0] dark:border-[#342F29] hover:border-[#1C1B18]/40 dark:hover:border-[#F3EFE8]/40'
@@ -514,6 +572,7 @@ export const RadicalsView: React.FC<RadicalsViewProps> = ({
           {currentViewMode === 'flashcard' ? (
             <RadicalFlashcardDeck
               items={filteredRadicals}
+              initialRadicalId={activeRadical.id}
               speechRate={speechRate}
               onOpenWritingChar={onOpenWritingChar}
               onSelectRadical={setSelectedRadical}
@@ -521,7 +580,7 @@ export const RadicalsView: React.FC<RadicalsViewProps> = ({
           ) : (
             <div className="grid lg:grid-cols-12 gap-5 items-start">
               {/* Compact Radical List (~52px per row) */}
-              <div className="min-w-0 lg:col-span-5 space-y-1.5">
+              <div ref={listTopRef} className="min-w-0 lg:col-span-5 space-y-1.5 scroll-mt-24">
                 {filteredRadicals.map((item) => {
                   const active = activeRadical.id === item.id;
                   return (
@@ -535,8 +594,8 @@ export const RadicalsView: React.FC<RadicalsViewProps> = ({
                     >
                       <button
                         type="button"
-                        onClick={() => setSelectedRadical(item)}
-                        className="flex-1 min-w-0 flex items-center gap-2.5 text-left cursor-pointer py-0.5"
+                        onClick={() => handleSelectRadicalFromList(item)}
+                        className="flex-1 min-w-0 min-h-[44px] flex items-center gap-2.5 text-left cursor-pointer py-0.5"
                       >
                         <div className="w-12 shrink-0 font-hanzi text-xl font-bold leading-none text-center">
                           {item.radical}
@@ -598,7 +657,25 @@ export const RadicalsView: React.FC<RadicalsViewProps> = ({
               </div>
 
               {/* Radical Anatomy Detail Panel */}
-              <div className="min-w-0 lg:col-span-7 lg:sticky lg:top-20 bg-white dark:bg-[#1C1A17] rounded-3xl border border-[#EAE3D5] dark:border-[#342F29] p-5 sm:p-6 shadow-xs space-y-5">
+              <div
+                ref={detailPanelRef}
+                className="min-w-0 lg:col-span-7 lg:sticky lg:top-20 scroll-mt-24 bg-white dark:bg-[#1C1A17] rounded-3xl border border-[#EAE3D5] dark:border-[#342F29] p-5 sm:p-6 shadow-xs space-y-5"
+              >
+                <div className="lg:hidden flex items-center justify-between gap-2 pb-3 border-b border-[#EAE3D5] dark:border-[#342F29]">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      listTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                    }
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] border border-[#E5DDD0] dark:border-[#342F29] text-xs font-bold text-[#1C1B18] dark:text-[#F3EFE8] hover:border-[#C9372C]/45 cursor-pointer transition-colors"
+                  >
+                    <span>↑ Chọn bộ thủ khác</span>
+                  </button>
+                  <span className="text-xs font-semibold text-[#7A7368] dark:text-[#B8B0A4]">
+                    Đang xem bộ {activeRadical.radical}
+                  </span>
+                </div>
+
                 <div className="flex items-start justify-between gap-3 sm:gap-4">
                   <div className="flex items-center gap-3 sm:gap-4 min-w-0">
                     <div className="w-16 h-16 sm:w-20 sm:h-20 shrink-0 rounded-2xl mizige-grid border-2 border-[#C9372C]/40 dark:border-[#F87171]/45 flex items-center justify-center font-hanzi text-4xl sm:text-5xl font-bold text-[#1C1B18] dark:text-[#F3EFE8]">
@@ -676,15 +753,17 @@ export const RadicalsView: React.FC<RadicalsViewProps> = ({
                           <p className="text-xs text-[#5C574F] dark:text-[#B8B0A4] mt-0.5 break-words">{ex.breakdown}</p>
                         </div>
                       </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex items-center gap-2.5 shrink-0">
                         <SpeakButton text={ex.hanzi} rate={speechRate} size="sm" />
                         <button
                           type="button"
                           onClick={() => onOpenWritingChar(ex.hanzi)}
-                          className="p-1.5 rounded-lg bg-[#F4EFE6] dark:bg-[#26221D] border border-[#E5DDD0] dark:border-[#342F29] text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#C9372C] dark:hover:text-[#F87171] hover:border-[#C9372C]/40 dark:hover:border-[#F87171]/40 transition-colors cursor-pointer"
+                          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 py-2 rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] border border-[#E5DDD0] dark:border-[#342F29] text-xs font-semibold text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#C9372C] dark:hover:text-[#F87171] hover:border-[#C9372C]/40 dark:hover:border-[#F87171]/40 transition-colors cursor-pointer"
                           title={`Tập viết chữ ${ex.hanzi}`}
+                          aria-label={`Tập viết chữ ${ex.hanzi}`}
                         >
-                          <PenTool className="w-3.5 h-3.5" />
+                          <PenTool className="w-3.5 h-3.5 shrink-0" />
+                          <span>Tập viết</span>
                         </button>
                       </div>
                     </div>
@@ -732,17 +811,17 @@ export const RadicalsView: React.FC<RadicalsViewProps> = ({
                               </div>
                             </div>
 
-                            <div className="flex items-center gap-1 shrink-0">
+                            <div className="flex flex-wrap items-center justify-end gap-2.5 shrink-0">
                               <SpeakButton text={vocab.hanzi} rate={speechRate} size="sm" />
                               {chars.slice(0, 2).map((ch) => (
                                 <button
                                   key={ch}
                                   type="button"
                                   onClick={() => onOpenWritingChar(ch)}
-                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#F4EFE6] dark:bg-[#26221D] border border-[#E5DDD0] dark:border-[#342F29] text-[11px] font-medium text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#C9372C] dark:hover:text-[#F87171] hover:border-[#C9372C]/40 dark:hover:border-[#F87171]/40 transition-colors cursor-pointer"
+                                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 py-2 rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] border border-[#E5DDD0] dark:border-[#342F29] text-xs font-semibold text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#C9372C] dark:hover:text-[#F87171] hover:border-[#C9372C]/40 dark:hover:border-[#F87171]/40 transition-colors cursor-pointer"
                                   title={`Tập viết chữ ${ch}`}
                                 >
-                                  <PenTool className="w-3 h-3" />
+                                  <PenTool className="w-3.5 h-3.5 shrink-0" />
                                   <span>{chars.length > 1 ? ch : 'Tập viết'}</span>
                                 </button>
                               ))}
@@ -835,9 +914,9 @@ export const RadicalsView: React.FC<RadicalsViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onOpenWritingChar(rule.example)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#C9372C]/10 dark:bg-[#F87171]/15 text-[#C9372C] dark:text-[#F87171] hover:bg-[#C9372C] dark:hover:bg-[#DC4B40] hover:text-white dark:hover:text-white text-xs font-semibold transition-colors cursor-pointer"
+                      className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-[#C9372C]/10 dark:bg-[#F87171]/15 text-[#C9372C] dark:text-[#F87171] hover:bg-[#C9372C] dark:hover:bg-[#DC4B40] hover:text-white dark:hover:text-white text-xs font-semibold transition-colors cursor-pointer"
                     >
-                      <PenTool className="w-3.5 h-3.5" />
+                      <PenTool className="w-3.5 h-3.5 shrink-0" />
                       Xem mô phỏng
                     </button>
                   </div>

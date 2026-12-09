@@ -25,12 +25,15 @@ import type {
   SentenceExercise,
   UserPreferences,
 } from '../types/learning';
+import type { LessonsViewContext, PreservedViewProps } from '../types/navigation';
+import { playFeedbackSound } from '../utils/soundFeedback';
 import { extractUniqueHanzi, speakChinese, stopSpeaking } from '../utils/speech';
 import { getVietnameseReading } from '../utils/vietnameseReading';
+import { BackBar } from './BackBar';
 import { SpeakButton, ToneHanzi, TonePinyin } from './ToneText';
 import { ViewModeSwitcher, VocabFlashcardDeck } from './ViewModeSwitcher';
 
-interface LessonsViewProps {
+interface LessonsViewProps extends PreservedViewProps<LessonsViewContext> {
   selectedLessonId: string | null;
   onSelectLesson: (lessonId: string | null) => void;
   progress: LearningProgress;
@@ -86,10 +89,12 @@ const SentenceBuilderCard: React.FC<{
     const target = exercise.tokens.join('');
     if (built === target) {
       setStatus('correct');
+      playFeedbackSound('correct');
       speakChinese(target, speechRate);
       onCorrect();
     } else {
       setStatus('wrong');
+      playFeedbackSound('wrong');
     }
   };
 
@@ -112,7 +117,7 @@ const SentenceBuilderCard: React.FC<{
         <button
           type="button"
           onClick={() => setShowHint((v) => !v)}
-          className="text-xs font-semibold text-[#8C6214] dark:text-[#FBBF24] hover:underline cursor-pointer shrink-0"
+          className="min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold text-[#8C6214] dark:text-[#FBBF24] hover:underline cursor-pointer shrink-0"
         >
           {showHint ? 'Ẩn gợi ý' : 'Xem gợi ý'}
         </button>
@@ -148,7 +153,7 @@ const SentenceBuilderCard: React.FC<{
                 setPickedIds((prev) => prev.filter((id) => id !== tok.id));
                 setStatus('idle');
               }}
-              className="px-3.5 py-1.5 rounded-xl bg-[#1C1B18] dark:bg-[#F3EFE8] text-white dark:text-[#1C1B18] font-hanzi text-lg font-semibold hover:bg-[#C9372C] dark:hover:bg-[#F87171] dark:hover:text-white transition-colors cursor-pointer"
+              className="min-h-[44px] min-w-[44px] px-3.5 py-2 rounded-xl bg-[#1C1B18] dark:bg-[#F3EFE8] text-white dark:text-[#1C1B18] font-hanzi text-lg font-semibold hover:bg-[#C9372C] dark:hover:bg-[#F87171] dark:hover:text-white transition-colors cursor-pointer"
             >
               {tok.text}
             </button>
@@ -166,7 +171,7 @@ const SentenceBuilderCard: React.FC<{
               setPickedIds((prev) => [...prev, tok.id]);
               setStatus('idle');
             }}
-            className="px-3.5 py-1.5 rounded-xl bg-white dark:bg-[#25221E] border border-[#DCD2C0] dark:border-[#3A352E] hover:border-[#C9372C] dark:hover:border-[#F87171] text-[#1C1B18] dark:text-[#F3EFE8] font-hanzi text-lg font-semibold shadow-2xs transition-all active:scale-95 cursor-pointer"
+            className="min-h-[44px] min-w-[44px] px-3.5 py-2 rounded-xl bg-white dark:bg-[#25221E] border border-[#DCD2C0] dark:border-[#3A352E] hover:border-[#C9372C] dark:hover:border-[#F87171] text-[#1C1B18] dark:text-[#F3EFE8] font-hanzi text-lg font-semibold shadow-2xs transition-all active:scale-95 cursor-pointer"
           >
             {tok.text}
           </button>
@@ -175,21 +180,21 @@ const SentenceBuilderCard: React.FC<{
 
       {/* Actions & Feedback */}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
             disabled={pickedTokens.length !== exercise.tokens.length || status === 'correct'}
             onClick={handleCheck}
-            className="px-4 py-2 rounded-xl bg-[#C9372C] dark:bg-[#DC4B40] disabled:bg-[#D8CFC0] dark:disabled:bg-[#342F29] text-white dark:disabled:text-[#7E766B] text-xs font-bold transition-colors cursor-pointer disabled:cursor-not-allowed"
+            className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#C9372C] dark:bg-[#DC4B40] disabled:bg-[#D8CFC0] dark:disabled:bg-[#342F29] text-white dark:disabled:text-[#7E766B] text-xs font-bold transition-colors cursor-pointer disabled:cursor-not-allowed"
           >
             Kiểm tra
           </button>
           <button
             type="button"
             onClick={handleReset}
-            className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8] text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8] text-xs font-semibold cursor-pointer"
           >
-            <RotateCcw className="w-3.5 h-3.5" /> Làm lại
+            <RotateCcw className="w-3.5 h-3.5 shrink-0" /> Làm lại
           </button>
         </div>
 
@@ -218,15 +223,68 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
   onAddXp,
   onOpenWritingChar,
   onUpdatePreferences,
+  backAction,
+  preservedContext,
+  onContextChange,
 }) => {
-  const [levelFilter, setLevelFilter] = useState<'ALL' | HskLevel>('ALL');
-  const [activeLessonTab, setActiveLessonTab] = useState<'vocab' | 'dialogue' | 'grammar' | 'practice'>('vocab');
+  const [levelFilter, setLevelFilter] = useState<'ALL' | HskLevel>(
+    preservedContext?.levelFilter ?? 'ALL',
+  );
+  const [activeLessonTab, setActiveLessonTab] = useState<'vocab' | 'dialogue' | 'grammar' | 'practice'>(
+    preservedContext?.activeLessonTab ?? 'vocab',
+  );
   const [playingDialogueIdx, setPlayingDialogueIdx] = useState<number | null>(null);
   const dialogueStopRef = useRef(false);
   const dialogueTimerRef = useRef<number | null>(null);
-  const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>({});
-  const [expandedVocabIds, setExpandedVocabIds] = useState<Record<string, boolean>>({});
+  const [quizAnswers, setQuizAnswers] = useState<Record<string, number>>(
+    preservedContext?.quizAnswers ?? {},
+  );
+  const [expandedVocabIds, setExpandedVocabIds] = useState<Record<string, boolean>>(
+    preservedContext?.expandedVocabIds ?? {},
+  );
+  const [flashcardState, setFlashcardState] = useState<{
+    index: number;
+    flipped: boolean;
+    shuffled: boolean;
+    shuffleSeed: number;
+  }>({
+    index: preservedContext?.flashcardIndex ?? 0,
+    flipped: preservedContext?.flashcardFlipped ?? false,
+    shuffled: preservedContext?.flashcardShuffled ?? false,
+    shuffleSeed: preservedContext?.flashcardShuffleSeed ?? 0,
+  });
   const [localViewMode, setLocalViewMode] = useState<ReadingViewMode | null>(null);
+  const [catalogScrollTop, setCatalogScrollTop] = useState<number>(
+    preservedContext?.catalogScrollTop ?? 0,
+  );
+  const onContextChangeRef = useRef(onContextChange);
+
+  useEffect(() => {
+    onContextChangeRef.current = onContextChange;
+  }, [onContextChange]);
+
+  useEffect(() => {
+    onContextChangeRef.current?.({
+      levelFilter,
+      selectedLessonId,
+      activeLessonTab,
+      expandedVocabIds,
+      quizAnswers,
+      flashcardIndex: flashcardState.index,
+      flashcardFlipped: flashcardState.flipped,
+      flashcardShuffled: flashcardState.shuffled,
+      flashcardShuffleSeed: flashcardState.shuffleSeed,
+      catalogScrollTop,
+    });
+  }, [
+    levelFilter,
+    selectedLessonId,
+    activeLessonTab,
+    expandedVocabIds,
+    quizAnswers,
+    flashcardState,
+    catalogScrollTop,
+  ]);
 
   const readingViewMode: ReadingViewMode = localViewMode ?? progress.preferences.readingViewMode;
 
@@ -255,14 +313,47 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
   };
 
   const handleChangeLesson = (lessonId: string | null) => {
+    let nextCatalogScrollTop = catalogScrollTop;
+    if (!selectedLessonId && lessonId !== null && typeof window !== 'undefined') {
+      nextCatalogScrollTop =
+        window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
+      setCatalogScrollTop(nextCatalogScrollTop);
+    }
+
+    const returningToCatalog = selectedLessonId !== null && lessonId === null;
+    const savedCatalogScroll = nextCatalogScrollTop;
+
     setActiveLessonTab('vocab');
     setQuizAnswers({});
     setExpandedVocabIds({});
+    setFlashcardState({ index: 0, flipped: false, shuffled: false, shuffleSeed: 0 });
     dialogueStopRef.current = true;
     clearDialogueTimer();
     setPlayingDialogueIdx(null);
     stopSpeaking();
+
+    onContextChangeRef.current?.({
+      levelFilter,
+      selectedLessonId: lessonId,
+      activeLessonTab: 'vocab',
+      expandedVocabIds: {},
+      quizAnswers: {},
+      flashcardIndex: 0,
+      flashcardFlipped: false,
+      flashcardShuffled: false,
+      flashcardShuffleSeed: 0,
+      catalogScrollTop: nextCatalogScrollTop,
+    });
+
     onSelectLesson(lessonId);
+
+    if (returningToCatalog && typeof window !== 'undefined') {
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          window.scrollTo({ top: savedCatalogScroll });
+        });
+      });
+    }
   };
 
   useEffect(() => {
@@ -308,6 +399,14 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
 
     return (
       <div className="space-y-6">
+        {backAction && (
+          <BackBar
+            label={backAction.label}
+            contextTag={backAction.sublabel ?? 'Khóa học HSK 1–3'}
+            onBack={backAction.onBack}
+          />
+        )}
+
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <span className="text-xs font-bold uppercase tracking-wider text-[#1D7A67] dark:text-[#34D399]">
@@ -328,7 +427,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                 key={lvl}
                 type="button"
                 onClick={() => setLevelFilter(lvl)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                className={`min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                   levelFilter === lvl
                     ? 'bg-white dark:bg-[#1C1A17] text-[#C9372C] dark:text-[#F87171] shadow-xs'
                     : 'text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8]'
@@ -345,12 +444,13 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
             const done = progress.completedLessonIds.includes(lesson.id);
             const masteredInLesson = lesson.vocabIds.filter((id) => progress.masteredVocabIds.includes(id)).length;
             return (
-              <div
+              <button
                 key={lesson.id}
+                type="button"
                 onClick={() => handleChangeLesson(lesson.id)}
-                className="group bg-white dark:bg-[#1C1A17] rounded-3xl border border-[#EAE3D5] dark:border-[#342F29] hover:border-[#C9372C]/50 dark:hover:border-[#F87171]/50 p-6 shadow-2xs hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-4"
+                className="group w-full text-left bg-white dark:bg-[#1C1A17] rounded-3xl border border-[#EAE3D5] dark:border-[#342F29] hover:border-[#C9372C]/50 dark:hover:border-[#F87171]/50 p-6 shadow-2xs hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-4"
               >
-                <div className="space-y-2.5">
+                <div className="space-y-2.5 w-full">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#F4EFE6] dark:bg-[#26221D] text-[#5C574F] dark:text-[#B8B0A4]">
@@ -382,7 +482,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                   <p className="text-sm text-[#5C574F] dark:text-[#B8B0A4] leading-relaxed">{lesson.summary}</p>
                 </div>
 
-                <div className="pt-3 border-t border-[#F1EAE0] dark:border-[#2E2923] flex items-center justify-between text-xs text-[#6B655D] dark:text-[#B8B0A4]">
+                <div className="w-full pt-3 border-t border-[#F1EAE0] dark:border-[#2E2923] flex items-center justify-between text-xs text-[#6B655D] dark:text-[#B8B0A4]">
                   <div className="flex items-center gap-3">
                     <span>
                       Từ thuộc:{' '}
@@ -396,7 +496,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                     Vào học →
                   </span>
                 </div>
-              </div>
+              </button>
             );
           })}
         </div>
@@ -411,17 +511,34 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Back & Lesson Banner */}
-      <div className="space-y-4">
-        <button
-          type="button"
-          onClick={() => handleChangeLesson(null)}
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#C9372C] dark:hover:text-[#F87171] cursor-pointer"
-        >
-          <ArrowLeft className="w-4 h-4" /> Quay lại danh sách bài học
-        </button>
+      {/* Sticky Contextual BackBar */}
+      {backAction ? (
+        <BackBar
+          label={backAction.label}
+          contextTag={backAction.sublabel ?? `Bài ${selectedLesson.number} · ${selectedLesson.title}`}
+          onBack={backAction.onBack}
+          rightSlot={
+            <button
+              type="button"
+              onClick={() => handleChangeLesson(null)}
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-white dark:bg-[#1C1A17] border border-[#E5DDD0] dark:border-[#342F29] hover:border-[#C9372C]/50 text-xs font-bold text-[#1C1B18] dark:text-[#F3EFE8] cursor-pointer transition-colors"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-[#1D7A67] dark:text-[#34D399] shrink-0" />
+              <span>Danh sách bài</span>
+            </button>
+          }
+        />
+      ) : (
+        <BackBar
+          label="Danh sách bài học"
+          contextTag={`Bài ${selectedLesson.number} · ${selectedLesson.title}`}
+          onBack={() => handleChangeLesson(null)}
+        />
+      )}
 
-        <div className="rounded-3xl bg-white dark:bg-[#1C1A17] border border-[#EAE3D5] dark:border-[#342F29] p-6 shadow-2xs">
+      {/* Lesson Banner */}
+      <div className="space-y-4">
+        <div className="rounded-3xl bg-white dark:bg-[#1C1A17] border border-[#EAE3D5] dark:border-[#342F29] p-5 sm:p-6 shadow-2xs">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
               <div className="flex flex-wrap items-center gap-2 mb-1.5">
@@ -447,13 +564,13 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
             <button
               type="button"
               onClick={() => onMarkLessonCompleted(selectedLesson.id)}
-              className={`shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition-all cursor-pointer ${
+              className={`shrink-0 inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl text-sm font-bold transition-all cursor-pointer ${
                 isCompleted
                   ? 'bg-[#E6F4F1] dark:bg-[#132E27] text-[#1D7A67] dark:text-[#6EE7B7] border border-[#B4DFD5] dark:border-[#245E4F]'
                   : 'bg-[#1D7A67] dark:bg-[#10B981] hover:bg-[#166353] dark:hover:bg-[#059669] text-white dark:text-[#08241C] shadow-xs'
               }`}
             >
-              <CheckCircle2 className="w-4 h-4" />
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
               <span>{isCompleted ? 'Đã hoàn thành (+50 XP)' : 'Đánh dấu hoàn thành (+50 XP)'}</span>
             </button>
           </div>
@@ -500,13 +617,13 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
               key={tab.id}
               type="button"
               onClick={() => setActiveLessonTab(tab.id as typeof activeLessonTab)}
-              className={`flex-1 min-w-[140px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+              className={`flex-1 min-w-[140px] min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
                 active
                   ? 'bg-white dark:bg-[#1C1A17] text-[#C9372C] dark:text-[#F87171] shadow-xs'
                   : 'text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8]'
               }`}
             >
-              <Icon className="w-4 h-4" />
+              <Icon className="w-4 h-4 shrink-0" />
               <span>{tab.label}</span>
             </button>
           );
@@ -542,6 +659,11 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
               masteredVocabIds={progress.masteredVocabIds}
               onToggleMasteredVocab={onToggleMasteredVocab}
               onOpenWritingChar={onOpenWritingChar}
+              initialIndex={flashcardState.index}
+              initialFlipped={flashcardState.flipped}
+              initialShuffled={flashcardState.shuffled}
+              initialShuffleSeed={flashcardState.shuffleSeed}
+              onDeckStateChange={setFlashcardState}
             />
           ) : (
             <div data-testid="lesson-vocab-list" className="space-y-2">
@@ -587,18 +709,20 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                       </div>
 
                       {/* Right Action Strip */}
-                      <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
-                        <SpeakButton text={vocab.hanzi} rate={progress.preferences.speechRate} size="sm" />
+                      <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
+                        <SpeakButton text={vocab.hanzi} rate={progress.preferences.speechRate} size="md" />
 
                         {firstChar && (
                           <button
                             type="button"
                             onClick={() => onOpenWritingChar(firstChar)}
                             title={`Tập viết chữ ${firstChar}`}
-                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#F4EFE6] dark:bg-[#26221D] hover:bg-[#C9372C] dark:hover:bg-[#DC4B40] text-[#1C1B18] dark:text-[#F3EFE8] hover:text-white text-xs font-hanzi font-bold border border-[#E5DDD0] dark:border-[#342F29] transition-colors cursor-pointer"
+                            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 py-2 rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] hover:bg-[#C9372C] dark:hover:bg-[#DC4B40] text-[#1C1B18] dark:text-[#F3EFE8] hover:text-white text-xs font-bold border border-[#E5DDD0] dark:border-[#342F29] transition-colors cursor-pointer"
                           >
-                            <span>{firstChar}</span>
-                            <PenTool className="w-3 h-3" />
+                            <PenTool className="w-3.5 h-3.5 shrink-0" />
+                            <span>
+                              Viết <span className="font-hanzi">{firstChar}</span>
+                            </span>
                           </button>
                         )}
 
@@ -606,16 +730,16 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                           type="button"
                           aria-expanded={expanded}
                           onClick={() => toggleVocabDetail(vocab.id)}
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-semibold bg-[#FBF9F5] dark:bg-[#25221E] text-[#5C574F] dark:text-[#B8B0A4] border border-[#E5DDD0] dark:border-[#342F29] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8] cursor-pointer"
+                          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-[#FBF9F5] dark:bg-[#25221E] text-[#5C574F] dark:text-[#B8B0A4] border border-[#E5DDD0] dark:border-[#342F29] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8] cursor-pointer"
                         >
                           <span>Chi tiết</span>
-                          {expanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                          {expanded ? <ChevronUp className="w-4 h-4 shrink-0" /> : <ChevronDown className="w-4 h-4 shrink-0" />}
                         </button>
 
                         <button
                           type="button"
                           onClick={() => onToggleMasteredVocab(vocab.id)}
-                          className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                          className={`inline-flex items-center justify-center min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
                             mastered
                               ? 'bg-[#1D7A67] dark:bg-[#10B981] text-white dark:text-[#08241C] border-[#1D7A67] dark:border-[#10B981]'
                               : 'bg-white dark:bg-[#25221E] text-[#5C574F] dark:text-[#B8B0A4] border-[#E5DDD0] dark:border-[#342F29] hover:border-[#1D7A67] dark:hover:border-[#34D399]'
@@ -664,17 +788,21 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                         </div>
 
                         {chars.length > 0 && (
-                          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                            <span className="text-[11px] text-[#7A7368] dark:text-[#9D9589]">Tập viết từng chữ:</span>
+                          <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                            <span className="text-xs font-medium text-[#7A7368] dark:text-[#9D9589]">
+                              Tập viết từng chữ:
+                            </span>
                             {chars.map((ch) => (
                               <button
                                 key={ch}
                                 type="button"
                                 onClick={() => onOpenWritingChar(ch)}
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F4EFE6] dark:bg-[#26221D] hover:bg-[#C9372C] dark:hover:bg-[#DC4B40] text-[#1C1B18] dark:text-[#F3EFE8] hover:text-white text-xs font-hanzi font-bold border border-[#E5DDD0] dark:border-[#342F29] transition-colors cursor-pointer"
+                                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 py-2 rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] hover:bg-[#C9372C] dark:hover:bg-[#DC4B40] text-[#1C1B18] dark:text-[#F3EFE8] hover:text-white text-xs font-bold border border-[#E5DDD0] dark:border-[#342F29] transition-colors cursor-pointer"
                               >
-                                <span>{ch}</span>
-                                <PenTool className="w-3 h-3" />
+                                <PenTool className="w-3.5 h-3.5 shrink-0" />
+                                <span>
+                                  Viết <span className="font-hanzi">{ch}</span>
+                                </span>
                               </button>
                             ))}
                           </div>
@@ -705,17 +833,17 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
               <button
                 type="button"
                 onClick={stopDialogue}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#1C1B18] dark:bg-[#F3EFE8] text-white dark:text-[#1C1B18] text-xs font-bold cursor-pointer"
+                className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl bg-[#1C1B18] dark:bg-[#F3EFE8] text-white dark:text-[#1C1B18] text-xs font-bold cursor-pointer"
               >
-                <Square className="w-3.5 h-3.5 fill-current" /> Dừng phát
+                <Square className="w-3.5 h-3.5 fill-current shrink-0" /> Dừng phát
               </button>
             ) : (
               <button
                 type="button"
                 onClick={() => playFullDialogue(selectedLesson)}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#C9372C] dark:bg-[#DC4B40] hover:bg-[#A62920] dark:hover:bg-[#E05C52] text-white text-xs font-bold shadow-xs cursor-pointer"
+                className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl bg-[#C9372C] dark:bg-[#DC4B40] hover:bg-[#A62920] dark:hover:bg-[#E05C52] text-white text-xs font-bold shadow-xs cursor-pointer"
               >
-                <Play className="w-3.5 h-3.5 fill-current" /> Nghe toàn bộ hội thoại
+                <Play className="w-3.5 h-3.5 fill-current shrink-0" /> Nghe toàn bộ hội thoại
               </button>
             )}
           </div>
@@ -855,9 +983,70 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
 
           {/* Quiz Questions */}
           <div className="space-y-4">
-            <h3 className="text-lg font-extrabold text-[#1C1B18] dark:text-[#F3EFE8]">
-              Phần 2: Trắc nghiệm kiểm tra nhanh
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h3 className="text-lg font-extrabold text-[#1C1B18] dark:text-[#F3EFE8]">
+                Phần 2: Trắc nghiệm kiểm tra nhanh
+              </h3>
+
+              {Object.keys(quizAnswers).length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setQuizAnswers({})}
+                  className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] border border-[#E5DDD0] dark:border-[#342F29] hover:border-[#C9372C]/50 text-xs font-bold text-[#1C1B18] dark:text-[#F3EFE8] cursor-pointer transition-colors"
+                >
+                  <RotateCcw className="w-3.5 h-3.5 text-[#C9372C] dark:text-[#F87171] shrink-0" />
+                  <span>Làm lại trắc nghiệm</span>
+                </button>
+              )}
+            </div>
+
+            {(() => {
+              const totalQuestions = selectedLesson.quiz.length;
+              const answeredCount = selectedLesson.quiz.filter((q) => quizAnswers[q.id] !== undefined).length;
+              const correctCount = selectedLesson.quiz.filter(
+                (q) => quizAnswers[q.id] === q.correctIndex,
+              ).length;
+              if (answeredCount === 0) return null;
+              const allDone = answeredCount === totalQuestions;
+              const pct = Math.round((correctCount / totalQuestions) * 100);
+              return (
+                <div
+                  className={`rounded-2xl border p-4 flex flex-wrap items-center justify-between gap-3 ${
+                    allDone
+                      ? pct >= 80
+                        ? 'bg-[#E6F4F1] dark:bg-[#132E27] border-[#B4DFD5] dark:border-[#245E4F] text-[#146353] dark:text-[#6EE7B7]'
+                        : 'bg-[#FEF9EC] dark:bg-[#2E2513] border-[#F5DFA6] dark:border-[#6B501B] text-[#7A5412] dark:text-[#FDE68A]'
+                      : 'bg-white dark:bg-[#1C1A17] border-[#EAE3D5] dark:border-[#342F29] text-[#1C1B18] dark:text-[#F3EFE8]'
+                  }`}
+                >
+                  <div className="space-y-0.5">
+                    <div className="text-sm font-extrabold">
+                      {allDone
+                        ? `Hoàn thành bài kiểm tra: ${correctCount}/${totalQuestions} câu đúng (${pct}%)`
+                        : `Tiến độ trắc nghiệm: ${answeredCount}/${totalQuestions} câu · Đúng ${correctCount} câu`}
+                    </div>
+                    <p className="text-xs opacity-85">
+                      {allDone
+                        ? pct >= 80
+                          ? 'Xuất sắc! Bạn đã nắm rất chắc nội dung bài học này.'
+                          : 'Bạn có thể nhấn "Làm lại trắc nghiệm" để ôn lại những câu chưa chính xác.'
+                        : 'Chọn đáp án ở các câu còn lại để xem tổng kết điểm cuối bài.'}
+                    </p>
+                  </div>
+                  {allDone && (
+                    <button
+                      type="button"
+                      onClick={() => setQuizAnswers({})}
+                      className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-white dark:bg-[#1C1A17] border border-current/20 text-xs font-bold cursor-pointer hover:opacity-90 shrink-0"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                      <span>Làm lại trắc nghiệm</span>
+                    </button>
+                  )}
+                </div>
+              );
+            })()}
+
             {selectedLesson.quiz.map((q, qIdx) => {
               const selectedOpt = quizAnswers[q.id];
               const answered = selectedOpt !== undefined;
@@ -905,9 +1094,10 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
                           disabled={answered}
                           onClick={() => {
                             setQuizAnswers((prev) => ({ ...prev, [q.id]: idx }));
-                            if (idx === q.correctIndex) onAddXp(15);
+                            playFeedbackSound(isCorrect ? 'correct' : 'wrong');
+                            if (isCorrect) onAddXp(15);
                           }}
-                          className={`p-3.5 rounded-xl border text-left text-sm transition-all cursor-pointer disabled:cursor-default ${style}`}
+                          className={`min-h-[44px] p-3.5 rounded-xl border text-left text-sm transition-all cursor-pointer disabled:cursor-default ${style}`}
                         >
                           {opt}
                         </button>
@@ -941,9 +1131,9 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
         <button
           type="button"
           onClick={() => handleChangeLesson(null)}
-          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white dark:bg-[#1C1A17] border border-[#EAE3D5] dark:border-[#342F29] text-sm font-semibold text-[#1C1B18] dark:text-[#F3EFE8] hover:border-[#C9372C]/50 cursor-pointer"
+          className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2.5 rounded-xl bg-white dark:bg-[#1C1A17] border border-[#EAE3D5] dark:border-[#342F29] text-sm font-semibold text-[#1C1B18] dark:text-[#F3EFE8] hover:border-[#C9372C]/50 cursor-pointer"
         >
-          <ArrowLeft className="w-4 h-4" /> Về danh sách bài học
+          <ArrowLeft className="w-4 h-4 shrink-0" /> Về danh sách bài học
         </button>
 
         {(() => {
@@ -953,7 +1143,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
             <button
               type="button"
               onClick={() => handleChangeLesson(next.id)}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#C9372C] dark:bg-[#DC4B40] text-white text-sm font-bold shadow-xs hover:opacity-95 cursor-pointer"
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2.5 rounded-xl bg-[#C9372C] dark:bg-[#DC4B40] text-white text-sm font-bold shadow-xs hover:opacity-95 cursor-pointer"
             >
               <span>Bài tiếp: {next.title} →</span>
             </button>

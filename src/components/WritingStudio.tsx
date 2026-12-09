@@ -10,10 +10,13 @@ import {
   RefreshCw,
   Sparkles,
 } from 'lucide-react';
+import { RADICALS_DATA } from '../data/radicalsData';
 import { VOCAB_DATA } from '../data/vocabData';
-import type { ThemeMode } from '../types/learning';
+import type { NavTab, ThemeMode } from '../types/learning';
+import type { BackBarAction } from '../types/navigation';
 import { extractUniqueHanzi, speakChinese } from '../utils/speech';
 import { getVietnameseReading } from '../utils/vietnameseReading';
+import { BackBar } from './BackBar';
 import { SpeakButton } from './ToneText';
 
 interface WritingStudioProps {
@@ -22,6 +25,8 @@ interface WritingStudioProps {
   practicedHanzi: string[];
   onMarkHanziPracticed: (char: string) => void;
   theme?: ThemeMode;
+  backAction?: BackBarAction;
+  onNavigate?: (tab: NavTab) => void;
 }
 
 const DEFAULT_ANIMATE_MSG =
@@ -53,14 +58,51 @@ export const WritingStudio: React.FC<WritingStudioProps> = ({
   practicedHanzi,
   onMarkHanziPracticed,
   theme = 'light',
+  backAction,
+  onNavigate,
 }) => {
   const isDark = theme === 'dark';
 
+  const [prevInitialChar, setPrevInitialChar] = useState(initialChar);
   const [activeChar, setActiveChar] = useState<string>(initialChar || '好');
   const [customInput, setCustomInput] = useState<string>('');
   const [mode, setMode] = useState<'animate' | 'quiz' | 'freehand'>('animate');
   const [showOutline, setShowOutline] = useState(true);
   const [writerError, setWriterError] = useState(false);
+
+  if (initialChar !== prevInitialChar) {
+    setPrevInitialChar(initialChar);
+    setActiveChar(initialChar || '好');
+    setWriterError(false);
+  }
+
+  const [boardSize, setBoardSize] = useState<number>(() => {
+    if (typeof window === 'undefined') return 280;
+    return Math.max(200, Math.min(280, window.innerWidth - 96));
+  });
+
+  const boardWrapperRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const computeSize = () => {
+      const wrapperWidth = boardWrapperRef.current?.clientWidth;
+      const viewportCap = typeof window !== 'undefined' ? window.innerWidth - 72 : 280;
+      const available = wrapperWidth ? Math.min(wrapperWidth, viewportCap) : viewportCap;
+      const clamped = Math.max(200, Math.min(280, Math.floor(available)));
+      setBoardSize((prev) => (prev === clamped ? prev : clamped));
+    };
+
+    computeSize();
+
+    if (typeof ResizeObserver !== 'undefined' && boardWrapperRef.current) {
+      const observer = new ResizeObserver(computeSize);
+      observer.observe(boardWrapperRef.current);
+      return () => observer.disconnect();
+    }
+
+    window.addEventListener('resize', computeSize);
+    return () => window.removeEventListener('resize', computeSize);
+  }, []);
 
   const writerResetKey = `${activeChar}|${mode}|${showOutline}|${theme}`;
   const [quizStatus, setQuizStatus] = useState<{
@@ -116,6 +158,49 @@ export const WritingStudio: React.FC<WritingStudioProps> = ({
   const relatedVocabs = useMemo(() => {
     return VOCAB_DATA.filter((v) => v.hanzi.includes(activeChar)).slice(0, 4);
   }, [activeChar]);
+
+  const charSummary = useMemo(() => {
+    const exactVocab = VOCAB_DATA.find((v) => v.hanzi === activeChar);
+    if (exactVocab) {
+      return {
+        pinyin: exactVocab.pinyin,
+        vnReading: getVietnameseReading(exactVocab.pinyin, exactVocab.id),
+        meaning: exactVocab.meaning,
+        hanViet: exactVocab.hanViet,
+        subtitle: null as string | null,
+      };
+    }
+
+    const exactRadical = RADICALS_DATA.find((r) => r.radical === activeChar || r.variant === activeChar);
+    if (exactRadical) {
+      return {
+        pinyin: exactRadical.pinyin,
+        vnReading: null as string | null,
+        meaning: `Bộ thủ: ${exactRadical.meaning}`,
+        hanViet: exactRadical.hanViet,
+        subtitle: null as string | null,
+      };
+    }
+
+    const firstVocab = relatedVocabs[0];
+    if (firstVocab) {
+      return {
+        pinyin: firstVocab.pinyin,
+        vnReading: getVietnameseReading(firstVocab.pinyin, firstVocab.id),
+        meaning: firstVocab.meaning,
+        hanViet: firstVocab.hanViet,
+        subtitle: `Xuất hiện trong từ “${firstVocab.hanzi}”`,
+      };
+    }
+
+    return {
+      pinyin: '',
+      vnReading: null as string | null,
+      meaning: 'Chữ Hán tự chọn',
+      hanViet: '',
+      subtitle: null as string | null,
+    };
+  }, [activeChar, relatedVocabs]);
 
   const startQuizOnWriter = (writer: HanziWriter, targetChar: string, statusKey: string) => {
     writer.quiz({
@@ -173,9 +258,9 @@ export const WritingStudio: React.FC<WritingStudioProps> = ({
 
     try {
       const writer = HanziWriter.create(container, activeChar, {
-        width: 280,
-        height: 280,
-        padding: 18,
+        width: boardSize,
+        height: boardSize,
+        padding: Math.max(12, Math.round(boardSize * 0.065)),
         showOutline,
         strokeAnimationSpeed: 1.1,
         delayBetweenStrokes: 260,
@@ -183,7 +268,7 @@ export const WritingStudio: React.FC<WritingStudioProps> = ({
         radicalColor: palette.radicalColor,
         outlineColor: palette.outlineColor,
         drawingColor: palette.drawingColor,
-        drawingWidth: 22,
+        drawingWidth: Math.max(16, Math.round(boardSize * 0.078)),
         highlightColor: palette.highlightColor,
         showHintAfterMisses: 2,
         onLoadCharDataError: () => {
@@ -207,7 +292,7 @@ export const WritingStudio: React.FC<WritingStudioProps> = ({
       if (container) container.innerHTML = '';
       writerInstanceRef.current = null;
     };
-  }, [activeChar, mode, showOutline, theme, writerResetKey]);
+  }, [activeChar, boardSize, mode, showOutline, theme, writerResetKey]);
 
   // Freehand canvas handlers
   const clearCanvas = () => {
@@ -272,8 +357,26 @@ export const WritingStudio: React.FC<WritingStudioProps> = ({
     }
   };
 
+  const resolvedBackAction: BackBarAction = backAction ?? {
+    label: 'Về Trang chủ',
+    sublabel: `Tập viết chữ ${activeChar}`,
+    onBack: () => {
+      if (onNavigate) {
+        onNavigate('dashboard');
+      } else if (typeof window !== 'undefined' && window.history.length > 1) {
+        window.history.back();
+      }
+    },
+  };
+
   return (
     <div className="space-y-6">
+      <BackBar
+        label={resolvedBackAction.label}
+        contextTag={resolvedBackAction.sublabel ?? `Tập viết chữ ${activeChar}`}
+        onBack={resolvedBackAction.onBack}
+      />
+
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
@@ -290,17 +393,17 @@ export const WritingStudio: React.FC<WritingStudioProps> = ({
         </div>
 
         {/* Custom Hanzi Input */}
-        <form onSubmit={handleApplyCustom} className="flex items-center gap-2">
+        <form onSubmit={handleApplyCustom} className="flex items-center gap-2 w-full sm:w-auto">
           <input
             type="text"
             value={customInput}
             onChange={(e) => setCustomInput(e.target.value)}
             placeholder="Nhập chữ Hán bất kỳ (vd: 爱)"
-            className="px-3.5 py-2 rounded-xl bg-white dark:bg-[#1C1A17] text-[#1C1B18] dark:text-[#F3EFE8] placeholder:text-[#8C8478] dark:placeholder:text-[#7E766B] border border-[#DCD2C0] dark:border-[#3A352E] text-sm focus:outline-none focus:border-[#C9372C] dark:focus:border-[#F87171] w-52"
+            className="flex-1 min-w-0 min-h-[44px] sm:w-52 px-3.5 py-2.5 rounded-xl bg-white dark:bg-[#1C1A17] text-[#1C1B18] dark:text-[#F3EFE8] placeholder:text-[#8C8478] dark:placeholder:text-[#7E766B] border border-[#DCD2C0] dark:border-[#3A352E] text-base sm:text-sm focus:outline-none focus:border-[#C9372C] dark:focus:border-[#F87171]"
           />
           <button
             type="submit"
-            className="px-4 py-2 rounded-xl bg-[#1C1B18] dark:bg-[#F3EFE8] hover:bg-[#C9372C] dark:hover:bg-[#F87171] text-white dark:text-[#1C1B18] dark:hover:text-white text-xs font-bold transition-colors cursor-pointer"
+            className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#1C1B18] dark:bg-[#F3EFE8] hover:bg-[#C9372C] dark:hover:bg-[#F87171] text-white dark:text-[#1C1B18] dark:hover:text-white text-xs font-bold transition-colors cursor-pointer shrink-0"
           >
             Luyện chữ
           </button>
@@ -309,73 +412,124 @@ export const WritingStudio: React.FC<WritingStudioProps> = ({
 
       <div className="grid lg:grid-cols-12 gap-6 items-start">
         {/* Main Interactive Mi Zi Ge Board */}
-        <div className="lg:col-span-7 bg-white dark:bg-[#1C1A17] rounded-3xl border border-[#EAE3D5] dark:border-[#342F29] p-6 shadow-xs flex flex-col items-center space-y-5">
+        <div
+          ref={boardWrapperRef}
+          className="lg:col-span-7 bg-white dark:bg-[#1C1A17] rounded-3xl border border-[#EAE3D5] dark:border-[#342F29] p-4 sm:p-6 shadow-xs flex flex-col items-center space-y-4 sm:space-y-5"
+        >
+          {/* Compact Character Summary Strip */}
+          <div className="w-full rounded-2xl bg-[#FAF6EE] dark:bg-[#25221E] border border-[#EAE3D5] dark:border-[#342F29] px-3.5 py-3 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-12 h-12 rounded-xl bg-white dark:bg-[#1C1A17] border border-[#E5DDD0] dark:border-[#342F29] flex items-center justify-center font-hanzi text-3xl font-bold text-[#C9372C] dark:text-[#F87171] shrink-0">
+                {activeChar}
+              </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                  {charSummary.pinyin && (
+                    <span className="font-mono text-sm sm:text-base font-bold text-[#1C1B18] dark:text-[#F3EFE8]">
+                      {charSummary.pinyin}
+                    </span>
+                  )}
+                  {charSummary.vnReading && (
+                    <span className="text-xs font-semibold px-2 py-0.5 rounded-md bg-[#E6F4F1] dark:bg-[#132E27] text-[#146353] dark:text-[#6EE7B7]">
+                      Đọc: {charSummary.vnReading}
+                    </span>
+                  )}
+                  {charSummary.hanViet && (
+                    <span className="text-[11px] font-bold uppercase text-[#8C8478] dark:text-[#A39B8F]">
+                      {charSummary.hanViet}
+                    </span>
+                  )}
+                </div>
+                <div className="text-sm font-bold text-[#1C1B18] dark:text-[#F3EFE8] truncate">
+                  {charSummary.meaning}
+                </div>
+                {charSummary.subtitle && (
+                  <div className="text-[11px] text-[#6B655D] dark:text-[#B8B0A4] truncate">
+                    {charSummary.subtitle}
+                  </div>
+                )}
+              </div>
+            </div>
+            <SpeakButton
+              text={activeChar}
+              rate={speechRate}
+              size="md"
+              ariaLabel={`Nghe phát âm chữ ${activeChar}`}
+            />
+          </div>
+
           {/* Mode Switcher */}
-          <div className="w-full flex flex-wrap items-center justify-between gap-2">
+          <div className="w-full flex flex-wrap items-center justify-between gap-2.5">
             <div className="inline-flex flex-wrap p-1 rounded-xl bg-[#EFE9DD] dark:bg-[#26221D] border border-[#E2D9C8] dark:border-[#342F29]">
               <button
                 type="button"
                 onClick={() => selectMode('animate')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                className={`inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
                   mode === 'animate'
                     ? 'bg-white dark:bg-[#1C1A17] text-[#C9372C] dark:text-[#F87171] shadow-xs'
                     : 'text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8]'
                 }`}
               >
-                <Play className="w-3.5 h-3.5" /> Xem nét mẫu
+                <Play className="w-3.5 h-3.5 shrink-0" /> Xem nét mẫu
               </button>
               <button
                 type="button"
                 onClick={() => selectMode('quiz')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                className={`inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
                   mode === 'quiz'
                     ? 'bg-white dark:bg-[#1C1A17] text-[#1D7A67] dark:text-[#34D399] shadow-xs'
                     : 'text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8]'
                 }`}
               >
-                <PenTool className="w-3.5 h-3.5" /> Tự viết kiểm tra
+                <PenTool className="w-3.5 h-3.5 shrink-0" /> Tự viết kiểm tra
               </button>
               <button
                 type="button"
                 onClick={() => selectMode('freehand')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                className={`inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
                   mode === 'freehand'
                     ? 'bg-white dark:bg-[#1C1A17] text-[#2B5EB8] dark:text-[#60A5FA] shadow-xs'
                     : 'text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8]'
                 }`}
               >
-                <Sparkles className="w-3.5 h-3.5" /> Viết tự do
+                <Sparkles className="w-3.5 h-3.5 shrink-0" /> Viết tự do
               </button>
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-2.5">
               <button
                 type="button"
                 onClick={() => setShowOutline((v) => !v)}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#F4EFE6] dark:bg-[#26221D] border border-transparent dark:border-[#342F29] text-xs font-semibold text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8] cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] border border-transparent dark:border-[#342F29] text-xs font-semibold text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8] cursor-pointer transition-colors"
               >
-                {showOutline ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                {showOutline ? <Eye className="w-4 h-4 shrink-0" /> : <EyeOff className="w-4 h-4 shrink-0" />}
                 <span>{showOutline ? 'Bóng mờ' : 'Ẩn mẫu'}</span>
               </button>
-              <SpeakButton text={activeChar} rate={speechRate} size="sm" />
+              <SpeakButton text={activeChar} rate={speechRate} size="md" />
             </div>
           </div>
 
           {/* Mi Zi Ge Practice Square */}
-          <div className="relative w-[280px] h-[280px] rounded-2xl mizige-grid border-2 border-[#C9372C]/55 dark:border-[#F87171]/50 shadow-inner overflow-hidden select-none touch-none">
+          <div
+            style={{ width: boardSize, height: boardSize }}
+            className="relative max-w-full aspect-square rounded-2xl mizige-grid border-2 border-[#C9372C]/55 dark:border-[#F87171]/50 shadow-inner overflow-hidden select-none touch-none"
+          >
             {mode !== 'freehand' ? (
               <div ref={writerContainerRef} className="w-full h-full" />
             ) : (
               <>
                 {showOutline && (
-                  <div className="pointer-events-none absolute inset-0 flex items-center justify-center font-hanzi text-[210px] leading-none text-[#1C1B18]/12 dark:text-[#F3EFE8]/15">
+                  <div
+                    style={{ fontSize: Math.round(boardSize * 0.75) }}
+                    className="pointer-events-none absolute inset-0 flex items-center justify-center font-hanzi leading-none text-[#1C1B18]/12 dark:text-[#F3EFE8]/15"
+                  >
                     {activeChar}
                   </div>
                 )}
                 <canvas
                   ref={canvasRef}
-                  width={280}
-                  height={280}
+                  width={boardSize}
+                  height={boardSize}
                   onPointerDown={handlePointerDown}
                   onPointerMove={handlePointerMove}
                   onPointerUp={handlePointerUp}
@@ -407,16 +561,16 @@ export const WritingStudio: React.FC<WritingStudioProps> = ({
                 <button
                   type="button"
                   onClick={clearCanvas}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] hover:bg-[#EAE1D2] dark:hover:bg-[#342F29] border border-transparent dark:border-[#342F29] text-xs font-bold text-[#1C1B18] dark:text-[#F3EFE8] cursor-pointer transition-colors"
+                  className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2.5 rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] hover:bg-[#EAE1D2] dark:hover:bg-[#342F29] border border-transparent dark:border-[#342F29] text-xs font-bold text-[#1C1B18] dark:text-[#F3EFE8] cursor-pointer transition-colors"
                 >
-                  <Eraser className="w-4 h-4" /> Xóa bảng viết
+                  <Eraser className="w-4 h-4 shrink-0" /> Xóa bảng viết
                 </button>
                 <button
                   type="button"
                   onClick={() => onMarkHanziPracticed(activeChar)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1D7A67] dark:bg-[#10B981] hover:opacity-90 text-white dark:text-[#08241C] text-xs font-bold cursor-pointer transition-opacity"
+                  className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2.5 rounded-xl bg-[#1D7A67] dark:bg-[#10B981] hover:opacity-90 text-white dark:text-[#08241C] text-xs font-bold cursor-pointer transition-opacity"
                 >
-                  <CheckCircle2 className="w-4 h-4" /> Xác nhận đã luyện (+15 XP)
+                  <CheckCircle2 className="w-4 h-4 shrink-0" /> Xác nhận đã luyện (+15 XP)
                 </button>
               </>
             ) : (
@@ -424,9 +578,9 @@ export const WritingStudio: React.FC<WritingStudioProps> = ({
                 <button
                   type="button"
                   onClick={handleReplay}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#C9372C] dark:bg-[#DC4B40] hover:bg-[#A62920] dark:hover:bg-[#E05C52] text-white text-xs font-bold shadow-xs cursor-pointer transition-colors"
+                  className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2.5 rounded-xl bg-[#C9372C] dark:bg-[#DC4B40] hover:bg-[#A62920] dark:hover:bg-[#E05C52] text-white text-xs font-bold shadow-xs cursor-pointer transition-colors"
                 >
-                  <Play className="w-3.5 h-3.5 fill-current" /> Chạy lại nét mẫu
+                  <Play className="w-3.5 h-3.5 fill-current shrink-0" /> Chạy lại nét mẫu
                 </button>
                 <button
                   type="button"
@@ -436,9 +590,9 @@ export const WritingStudio: React.FC<WritingStudioProps> = ({
                       startQuizOnWriter(writerInstanceRef.current, activeChar, writerResetKey);
                     }
                   }}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1D7A67] dark:bg-[#10B981] hover:bg-[#156252] dark:hover:opacity-90 text-white dark:text-[#08241C] text-xs font-bold shadow-xs cursor-pointer transition-all"
+                  className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2.5 rounded-xl bg-[#1D7A67] dark:bg-[#10B981] hover:bg-[#156252] dark:hover:opacity-90 text-white dark:text-[#08241C] text-xs font-bold shadow-xs cursor-pointer transition-all"
                 >
-                  <RefreshCw className="w-3.5 h-3.5" /> {mode === 'quiz' ? 'Viết lại từ đầu' : 'Bắt đầu tự viết'}
+                  <RefreshCw className="w-3.5 h-3.5 shrink-0" /> {mode === 'quiz' ? 'Viết lại từ đầu' : 'Bắt đầu tự viết'}
                 </button>
               </>
             )}
@@ -509,7 +663,7 @@ export const WritingStudio: React.FC<WritingStudioProps> = ({
                 <div className="text-[11px] font-bold uppercase tracking-wider text-[#8C8478] dark:text-[#B8B0A4]">
                   {group.label}
                 </div>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-2">
                   {group.chars.map((ch) => {
                     const isSelected = activeChar === ch;
                     const isDone = practicedHanzi.includes(ch);
@@ -518,7 +672,7 @@ export const WritingStudio: React.FC<WritingStudioProps> = ({
                         key={ch}
                         type="button"
                         onClick={() => selectCharacter(ch)}
-                        className={`relative w-10 h-10 rounded-xl font-hanzi text-xl font-bold border transition-all cursor-pointer ${
+                        className={`relative w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl font-hanzi text-xl font-bold border transition-all cursor-pointer ${
                           isSelected
                             ? 'bg-[#C9372C] dark:bg-[#DC4B40] text-white border-[#C9372C] dark:border-[#DC4B40] shadow-sm'
                             : isDone

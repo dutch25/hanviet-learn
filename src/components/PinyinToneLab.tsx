@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Info, Sparkles, Volume2 } from 'lucide-react';
 import {
   PINYIN_FINALS,
@@ -8,8 +8,10 @@ import {
   TONES_DATA,
 } from '../data/pinyinData';
 import type { PinyinSound, ToneInfo } from '../types/learning';
+import type { BackBarAction, PinyinViewContext } from '../types/navigation';
 import { speakChinese, TONE_COLORS } from '../utils/speech';
 import { playFeedbackSound } from '../utils/soundFeedback';
+import { BackBar } from './BackBar';
 import { SpeakButton } from './ToneText';
 
 interface DrillItem {
@@ -102,16 +104,53 @@ const PINYIN_DRILL_BANK: DrillItem[] = [
 
 interface PinyinToneLabProps {
   speechRate: number;
+  backAction?: BackBarAction;
+  preservedContext?: PinyinViewContext;
+  onContextChange?: (ctx: PinyinViewContext) => void;
 }
 
-export const PinyinToneLab: React.FC<PinyinToneLabProps> = ({ speechRate }) => {
-  const [selectedTone, setSelectedTone] = useState<ToneInfo>(TONES_DATA[0]);
-  const [activeSubTab, setActiveSubTab] = useState<'tones' | 'initials' | 'finals' | 'sandhi' | 'drill'>('tones');
-  const [activeSound, setActiveSound] = useState<PinyinSound>(PINYIN_INITIALS[0]);
-  const [drillFilter, setDrillFilter] = useState<'all' | 'tone-pair' | 'minimal-pair'>('all');
-  const [drillIndex, setDrillIndex] = useState(0);
+export const PinyinToneLab: React.FC<PinyinToneLabProps> = ({
+  speechRate,
+  backAction,
+  preservedContext,
+  onContextChange,
+}) => {
+  const [selectedTone, setSelectedTone] = useState<ToneInfo>(
+    () => TONES_DATA.find((t) => t.tone === preservedContext?.selectedTone) ?? TONES_DATA[0]
+  );
+  const [activeSubTab, setActiveSubTab] = useState<PinyinViewContext['activeSubTab']>(
+    preservedContext?.activeSubTab ?? 'tones'
+  );
+  const [activeSound, setActiveSound] = useState<PinyinSound>(() => {
+    const allSounds = [...PINYIN_INITIALS, ...PINYIN_FINALS];
+    const found = preservedContext?.activeSoundSymbol
+      ? allSounds.find((s) => s.symbol === preservedContext.activeSoundSymbol)
+      : undefined;
+    if (found) return found;
+    return preservedContext?.activeSubTab === 'finals' ? PINYIN_FINALS[0] : PINYIN_INITIALS[0];
+  });
+  const [drillFilter, setDrillFilter] = useState<PinyinViewContext['drillFilter']>(
+    preservedContext?.drillFilter ?? 'all'
+  );
+  const [drillIndex, setDrillIndex] = useState(preservedContext?.drillIndex ?? 0);
   const [drillSelected, setDrillSelected] = useState<string | null>(null);
   const [drillScore, setDrillScore] = useState({ correct: 0, total: 0 });
+  const inspectorRef = useRef<HTMLDivElement>(null);
+  const onContextChangeRef = useRef(onContextChange);
+
+  useEffect(() => {
+    onContextChangeRef.current = onContextChange;
+  }, [onContextChange]);
+
+  useEffect(() => {
+    onContextChangeRef.current?.({
+      activeSubTab,
+      selectedTone: selectedTone.tone,
+      activeSoundSymbol: activeSound.symbol,
+      drillFilter,
+      drillIndex,
+    });
+  }, [activeSubTab, selectedTone.tone, activeSound.symbol, drillFilter, drillIndex]);
 
   const handleSelectTone = (tone: ToneInfo) => {
     setSelectedTone(tone);
@@ -137,6 +176,14 @@ export const PinyinToneLab: React.FC<PinyinToneLabProps> = ({ speechRate }) => {
 
   return (
     <div className="space-y-6">
+      {backAction && (
+        <BackBar
+          label={backAction.label}
+          contextTag={backAction.sublabel}
+          onBack={backAction.onBack}
+        />
+      )}
+
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
@@ -152,7 +199,7 @@ export const PinyinToneLab: React.FC<PinyinToneLabProps> = ({ speechRate }) => {
         </div>
 
         {/* Sub-navigation */}
-        <div className="inline-flex flex-wrap p-1 rounded-xl bg-[#EFE9DD] dark:bg-[#26221D] border border-[#E2D9C8] dark:border-[#342F29] self-start">
+        <div className="inline-flex flex-wrap gap-1 p-1 rounded-xl bg-[#EFE9DD] dark:bg-[#26221D] border border-[#E2D9C8] dark:border-[#342F29] self-start">
           {[
             { id: 'tones', label: '4+1 Thanh điệu' },
             { id: 'initials', label: '23 Thanh mẫu' },
@@ -168,7 +215,7 @@ export const PinyinToneLab: React.FC<PinyinToneLabProps> = ({ speechRate }) => {
                 if (tab.id === 'initials') setActiveSound(PINYIN_INITIALS[0]);
                 if (tab.id === 'finals') setActiveSound(PINYIN_FINALS[0]);
               }}
-              className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+              className={`min-h-[44px] px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
                 activeSubTab === tab.id
                   ? 'bg-white dark:bg-[#1C1A17] text-[#C9372C] dark:text-[#F87171] shadow-xs'
                   : 'text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8]'
@@ -194,7 +241,7 @@ export const PinyinToneLab: React.FC<PinyinToneLabProps> = ({ speechRate }) => {
                     key={tone.tone}
                     type="button"
                     onClick={() => handleSelectTone(tone)}
-                    className={`w-full text-left p-4 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-3 ${
+                    className={`w-full min-h-[44px] text-left p-4 rounded-2xl border transition-all cursor-pointer flex items-center justify-between gap-3 ${
                       isSelected
                         ? 'bg-white dark:bg-[#1C1A17] border-[#C9372C] dark:border-[#F87171] shadow-md ring-2 ring-[#C9372C]/15 dark:ring-[#F87171]/20'
                         : 'bg-white/80 dark:bg-[#1C1A17]/80 border-[#EAE3D5] dark:border-[#342F29] hover:border-[#D3C7B4] dark:hover:border-[#4A443C] hover:bg-white dark:hover:bg-[#1C1A17]'
@@ -250,7 +297,7 @@ export const PinyinToneLab: React.FC<PinyinToneLabProps> = ({ speechRate }) => {
                       {selectedTone.pitchScale}
                     </span>
                   </div>
-                  <svg viewBox="0 0 220 130" className="w-full h-40 overflow-visible">
+                  <svg viewBox="0 0 265 130" className="w-full h-40">
                     {[
                       { level: 5, y: 24, label: '5 (Cao nhất)' },
                       { level: 4, y: 45, label: '4' },
@@ -365,7 +412,7 @@ export const PinyinToneLab: React.FC<PinyinToneLabProps> = ({ speechRate }) => {
                         key={`${row.syllable}-${cell.tone}`}
                         type="button"
                         onClick={() => speakChinese(cell.char, speechRate)}
-                        className={`group p-3.5 rounded-xl border text-left transition-all hover:shadow-sm active:scale-[0.98] cursor-pointer ${toneStyle.bg} ${toneStyle.border}`}
+                        className={`group min-h-[44px] p-3.5 rounded-xl border text-left transition-all hover:shadow-sm active:scale-[0.98] cursor-pointer ${toneStyle.bg} ${toneStyle.border}`}
                       >
                         <div className="flex items-center justify-between">
                           <span className={`font-hanzi text-2xl font-bold ${toneStyle.text}`}>{cell.char}</span>
@@ -385,9 +432,53 @@ export const PinyinToneLab: React.FC<PinyinToneLabProps> = ({ speechRate }) => {
 
       {/* TAB 2 & 3: INITIALS & FINALS SOUNDBOARD */}
       {(activeSubTab === 'initials' || activeSubTab === 'finals') && (
-        <div className="grid lg:grid-cols-12 gap-5 items-start">
-          {/* Interactive Sound Grid */}
-          <div className="lg:col-span-7 space-y-5">
+        <div className="space-y-4">
+          {/* Compact Sticky Active-Sound Bar on Mobile (<lg) */}
+          <div
+            data-testid="pinyin-inspector-sticky"
+            className={`lg:hidden sticky ${
+              backAction
+                ? 'top-[calc(env(safe-area-inset-top)+61px)] z-10'
+                : 'top-[env(safe-area-inset-top)] z-20'
+            } -mx-4 sm:-mx-6 px-4 sm:px-6 py-2 bg-[#FBF9F5]/95 dark:bg-[#141210]/95 backdrop-blur-md border-b border-[#EAE3D5] dark:border-[#342F29] flex items-center justify-between gap-2.5 shadow-2xs`}
+          >
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              <div className="shrink-0 w-11 h-11 rounded-xl bg-[#C9372C]/10 dark:bg-[#F87171]/15 border border-[#C9372C]/25 dark:border-[#F87171]/30 flex flex-col items-center justify-center">
+                <span className="font-mono text-base font-extrabold leading-none text-[#C9372C] dark:text-[#F87171]">
+                  {activeSound.symbol}
+                </span>
+                <span className="font-hanzi text-[11px] leading-tight text-[#5C574F] dark:text-[#B8B0A4]">
+                  {activeSound.sampleChar}
+                </span>
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="text-xs font-bold text-[#1C1B18] dark:text-[#F3EFE8] truncate">
+                  {activeSound.vietnameseTip}
+                </div>
+                <div className="text-[11px] text-[#5C574F] dark:text-[#B8B0A4] truncate">
+                  {activeSound.samplePinyin} · {activeSound.mouthTip}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <SpeakButton text={activeSound.sampleChar} rate={speechRate} size="sm" />
+              <button
+                type="button"
+                onClick={() =>
+                  inspectorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                }
+                className="inline-flex items-center justify-center min-h-[44px] px-3 py-2 rounded-xl bg-white dark:bg-[#1C1A17] border border-[#E5DDD0] dark:border-[#342F29] text-xs font-bold text-[#1C1B18] dark:text-[#F3EFE8] hover:border-[#C9372C]/45 cursor-pointer whitespace-nowrap"
+              >
+                ↑ Khẩu hình
+              </button>
+            </div>
+          </div>
+
+          <div className="grid lg:grid-cols-12 gap-5 items-start">
+            {/* Interactive Sound Grid */}
+            <div className="order-last lg:order-first lg:col-span-7 space-y-5">
             {groupSounds(activeSubTab === 'initials' ? PINYIN_INITIALS : PINYIN_FINALS).map(([groupName, sounds]) => (
               <div
                 key={groupName}
@@ -404,7 +495,7 @@ export const PinyinToneLab: React.FC<PinyinToneLabProps> = ({ speechRate }) => {
                         key={sound.symbol}
                         type="button"
                         onClick={() => handleSelectSound(sound)}
-                        className={`p-3 rounded-xl border text-center transition-all cursor-pointer active:scale-95 ${
+                        className={`min-h-[44px] min-w-[44px] p-3 rounded-xl border text-center transition-all cursor-pointer active:scale-95 ${
                           isActive
                             ? 'bg-[#C9372C] dark:bg-[#DC4B40] text-white border-[#C9372C] dark:border-[#DC4B40] shadow-md'
                             : 'bg-[#FBF9F5] dark:bg-[#25221E] border-[#E8E0D2] dark:border-[#342F29] hover:border-[#C9372C]/50 dark:hover:border-[#F87171]/50 text-[#1C1B18] dark:text-[#F3EFE8]'
@@ -426,8 +517,11 @@ export const PinyinToneLab: React.FC<PinyinToneLabProps> = ({ speechRate }) => {
             ))}
           </div>
 
-          {/* Sticky Inspector Panel */}
-          <div className="lg:col-span-5 lg:sticky lg:top-20 bg-white dark:bg-[#1C1A17] rounded-3xl border border-[#EAE3D5] dark:border-[#342F29] p-6 shadow-xs space-y-4">
+          {/* Sticky Inspector Panel (first on mobile <lg so visual guidance appears immediately) */}
+          <div
+            ref={inspectorRef}
+            className="order-first lg:order-last lg:col-span-5 lg:sticky lg:top-20 scroll-mt-36 bg-white dark:bg-[#1C1A17] rounded-3xl border border-[#EAE3D5] dark:border-[#342F29] p-5 sm:p-6 shadow-xs space-y-4"
+          >
             <div className="flex items-start justify-between gap-3">
               <div>
                 <span className="text-xs font-semibold text-[#7A7368] dark:text-[#B8B0A4]">{activeSound.group}</span>
@@ -485,6 +579,7 @@ export const PinyinToneLab: React.FC<PinyinToneLabProps> = ({ speechRate }) => {
                 <em>p, t, k, q, ch, c</em>), tờ giấy phải rung mạnh!
               </div>
             )}
+          </div>
           </div>
         </div>
       )}
@@ -599,7 +694,7 @@ export const PinyinToneLab: React.FC<PinyinToneLabProps> = ({ speechRate }) => {
                     setDrillIndex(0);
                     setDrillSelected(null);
                   }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                  className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer transition-colors ${
                     drillFilter === f.id
                       ? 'bg-[#C9372C] text-white'
                       : 'bg-[#FAF6EE] dark:bg-[#26221D] text-[#5C574F] dark:text-[#B8B0A4] border border-[#E6DFD1] dark:border-[#342F29]'
@@ -611,14 +706,14 @@ export const PinyinToneLab: React.FC<PinyinToneLabProps> = ({ speechRate }) => {
             </div>
 
             <div className="p-5 rounded-2xl bg-[#FAF6EE] dark:bg-[#26221D] border border-[#E6DFD1] dark:border-[#342F29] space-y-4">
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <span className="text-xs font-bold uppercase tracking-wider text-[#B45309] dark:text-[#FBBF24]">
                   {currentDrill.promptLabel}
                 </span>
                 <button
                   type="button"
                   onClick={() => speakChinese(currentDrill.targetHanzi, speechRate)}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#C9372C] text-white text-sm font-bold hover:bg-[#B02E24] transition-colors cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-[#C9372C] text-white text-sm font-bold hover:bg-[#B02E24] transition-colors cursor-pointer"
                 >
                   <Volume2 className="w-4 h-4" />
                   Nghe âm mẫu
@@ -643,9 +738,9 @@ export const PinyinToneLab: React.FC<PinyinToneLabProps> = ({ speechRate }) => {
                       key={opt.hanzi}
                       type="button"
                       onClick={() => handlePickOption(opt.hanzi)}
-                      className={`p-4 rounded-xl border text-left transition-all cursor-pointer ${style}`}
+                      className={`min-h-[44px] p-4 rounded-xl border text-left transition-all cursor-pointer ${style}`}
                     >
-                      <div className="text-2xl font-bold font-serif-sc text-[#1C1B18] dark:text-[#F3EFE8]">
+                      <div className="text-2xl font-bold font-hanzi text-[#1C1B18] dark:text-[#F3EFE8]">
                         {opt.hanzi}
                       </div>
                       <div className="text-sm font-mono font-semibold text-[#0F766E] dark:text-[#2DD4BF] mt-0.5">
@@ -667,7 +762,7 @@ export const PinyinToneLab: React.FC<PinyinToneLabProps> = ({ speechRate }) => {
                   <button
                     type="button"
                     onClick={handleNextDrill}
-                    className="px-4 py-2 rounded-xl bg-[#1C1B18] dark:bg-[#F3EFE8] text-white dark:text-[#1C1B18] text-xs font-bold cursor-pointer self-end sm:self-auto"
+                    className="min-h-[44px] px-4 py-2 rounded-xl bg-[#1C1B18] dark:bg-[#F3EFE8] text-white dark:text-[#1C1B18] text-xs font-bold cursor-pointer self-end sm:self-auto"
                   >
                     Câu tiếp theo →
                   </button>

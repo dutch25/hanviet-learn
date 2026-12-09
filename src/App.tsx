@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppShell } from './components/AppShell';
 import { DashboardView } from './components/DashboardView';
 import { DictionaryView } from './components/DictionaryView';
@@ -10,16 +10,35 @@ import { PracticeArena } from './components/PracticeArena';
 import { RadicalsView } from './components/RadicalsView';
 import { ReadingView } from './components/ReadingView';
 import { WritingStudio } from './components/WritingStudio';
+import { LESSONS_DATA } from './data/lessonsData';
+import { READING_PASSAGES } from './data/readingData';
 import { VOCAB_DATA } from './data/vocabData';
 import { useLearningProgress } from './hooks/useLearningProgress';
 import { initOtaUpdater } from './utils/otaUpdater';
 import type { NavTab } from './types/learning';
+import type {
+  BackBarAction,
+  DictionaryViewContext,
+  LessonsViewContext,
+  NavStackEntry,
+  PinyinViewContext,
+  PracticeViewContext,
+  RadicalsViewContext,
+  ReadingViewContext,
+  ViewContextStore,
+} from './types/navigation';
 
 interface AppRoute {
   tab: NavTab;
   lessonId: string | null;
   readingId: string | null;
   char: string | null;
+}
+
+interface HistoryPayload {
+  route: AppRoute;
+  navDepth: number;
+  pushedByApp: boolean;
 }
 
 const VALID_TABS: NavTab[] = [
@@ -34,6 +53,99 @@ const VALID_TABS: NavTab[] = [
   'hsktest',
   'dictionary',
 ];
+
+const LESSON_SUBTAB_LABELS: Record<LessonsViewContext['activeLessonTab'], string> = {
+  vocab: 'Từ vựng',
+  dialogue: 'Hội thoại',
+  grammar: 'Ngữ pháp',
+  practice: 'Luyện tập',
+};
+
+function getScrollTop(): number {
+  if (typeof window === 'undefined') return 0;
+  return Math.max(
+    window.scrollY || 0,
+    document.documentElement?.scrollTop || 0,
+    document.body?.scrollTop || 0,
+  );
+}
+
+function setScrollTop(y: number): void {
+  if (typeof window === 'undefined') return;
+  const target = Math.max(0, y);
+  window.scrollTo({ top: target, behavior: 'auto' });
+  if (document.documentElement) {
+    document.documentElement.scrollTop = target;
+  }
+  if (document.body) {
+    document.body.scrollTop = target;
+  }
+}
+
+function restoreScrollAfterRender(scrollTop: number): void {
+  if (typeof window === 'undefined') return;
+  window.requestAnimationFrame(() => {
+    window.requestAnimationFrame(() => {
+      setScrollTop(scrollTop);
+    });
+  });
+}
+
+function cloneSnapshots(store?: ViewContextStore): ViewContextStore {
+  if (!store) return {};
+  if (typeof structuredClone === 'function') {
+    return structuredClone(store);
+  }
+  return JSON.parse(JSON.stringify(store)) as ViewContextStore;
+}
+
+function getContextualSourceLabel(
+  tab: NavTab,
+  lessonId: string | null,
+  readingId: string | null,
+  snapshot?: ViewContextStore,
+): string {
+  switch (tab) {
+    case 'dashboard':
+      return 'Quay lại Trang chủ';
+    case 'pinyin':
+      return 'Quay lại Pinyin';
+    case 'radicals':
+      return 'Quay lại Bộ thủ';
+    case 'grammar':
+      return 'Quay lại Ngữ pháp';
+    case 'lessons': {
+      const effectiveLessonId = lessonId ?? snapshot?.lessons?.selectedLessonId ?? null;
+      if (effectiveLessonId) {
+        const lesson = LESSONS_DATA.find((l) => l.id === effectiveLessonId);
+        const subTab = snapshot?.lessons?.activeLessonTab;
+        const subTabLabel = subTab ? LESSON_SUBTAB_LABELS[subTab] : 'Từ vựng';
+        if (lesson) {
+          return `Quay lại Bài ${lesson.number} · ${subTabLabel}`;
+        }
+      }
+      return 'Danh sách bài học';
+    }
+    case 'reading': {
+      const effectiveReadingId = readingId ?? snapshot?.reading?.selectedPassageId ?? null;
+      if (effectiveReadingId) {
+        const passage = READING_PASSAGES.find((p) => p.id === effectiveReadingId);
+        if (passage) {
+          return `Quay lại Bài đọc · ${passage.level}`;
+        }
+      }
+      return 'Danh sách bài đọc';
+    }
+    case 'writing':
+      return 'Quay lại Tập viết';
+    case 'practice':
+      return 'Quay lại Ôn tập';
+    case 'hsktest':
+      return 'Quay lại Thi thử HSK';
+    case 'dictionary':
+      return 'Quay lại Từ điển';
+  }
+}
 
 function buildHash(route: AppRoute): string {
   let hash = `#/${route.tab}`;
@@ -78,70 +190,441 @@ export function App() {
   const [selectedReadingId, setSelectedReadingIdState] = useState<string | null>(initialRoute.readingId);
   const [writingChar, setWritingChar] = useState<string>(initialRoute.char ?? '好');
 
+  const routeRef = useRef<AppRoute>(initialRoute);
+  const writingCharRef = useRef<string>(initialRoute.char ?? '好');
+  const viewSnapshotsRef = useRef<ViewContextStore>({});
+  const [restoredSnapshots, setRestoredSnapshots] = useState<ViewContextStore>({});
+  const [navStack, setNavStack] = useState<NavStackEntry[]>([]);
+  const navStackRef = useRef<NavStackEntry[]>([]);
+  const readingCatalogScrollTopRef = useRef<number>(0);
+
+  const applyRouteState = useCallback((route: AppRoute) => {
+    routeRef.current = route;
+    setActiveTab(route.tab);
+    setSelectedLessonIdState(route.lessonId);
+    setSelectedReadingIdState(route.readingId ?? null);
+    if (route.char) {
+      writingCharRef.current = route.char;
+      setWritingChar(route.char);
+    }
+  }, []);
+
   // Notify CapacitorUpdater that the current bundle booted cleanly
   useEffect(() => {
     void initOtaUpdater();
   }, []);
 
-  // Sync with browser Back / Forward (incl. mouse side buttons)
+  // Sync with browser Back / Forward & iOS edge-swipe popstate
   useEffect(() => {
-    if (!window.history.state) {
-      window.history.replaceState(initialRoute, '', buildHash(initialRoute));
+    const rawCurrentState = window.history.state as Partial<HistoryPayload> | AppRoute | null;
+    if (!rawCurrentState || !('route' in rawCurrentState)) {
+      const payload: HistoryPayload = {
+        route: initialRoute,
+        navDepth: 0,
+        pushedByApp: false,
+      };
+      window.history.replaceState(payload, '', buildHash(initialRoute));
     }
+
     const onPopState = (event: PopStateEvent) => {
-      const route: AppRoute = (event.state as AppRoute | null) ?? readRouteFromHash();
-      setActiveTab(route.tab);
-      setSelectedLessonIdState(route.lessonId);
-      setSelectedReadingIdState(route.readingId ?? null);
-      if (route.char) setWritingChar(route.char);
-      window.scrollTo({ top: 0 });
+      const rawState = event.state as Partial<HistoryPayload> | AppRoute | null;
+      const stateRoute: AppRoute | undefined =
+        rawState && 'route' in rawState && rawState.route
+          ? rawState.route
+          : rawState && 'tab' in rawState && rawState.tab
+            ? (rawState as AppRoute)
+            : undefined;
+      const targetDepth =
+        rawState && 'navDepth' in rawState && typeof rawState.navDepth === 'number'
+          ? Math.max(0, rawState.navDepth)
+          : 0;
+
+      const stack = navStackRef.current;
+      if (stack.length > targetDepth) {
+        const entry = stack[targetDepth];
+        const nextLength = targetDepth;
+        navStackRef.current = stack.slice(0, nextLength);
+        setNavStack((prev) => prev.slice(0, nextLength));
+
+        viewSnapshotsRef.current = cloneSnapshots(entry.snapshot);
+        setRestoredSnapshots(cloneSnapshots(entry.snapshot));
+
+        const entryRoute: AppRoute = {
+          tab: entry.tab,
+          lessonId: entry.lessonId ?? null,
+          readingId: entry.readingId ?? null,
+          char: entry.char ?? null,
+        };
+        const restoredRoute: AppRoute =
+          stateRoute && stateRoute.tab === entry.tab ? stateRoute : entryRoute;
+        applyRouteState(restoredRoute);
+        restoreScrollAfterRender(entry.scrollTop);
+        return;
+      }
+
+      const route: AppRoute = stateRoute ?? readRouteFromHash();
+      applyRouteState(route);
+      setScrollTop(0);
     };
+
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, [initialRoute]);
+  }, [applyRouteState, initialRoute]);
 
-  const navigate = (route: AppRoute) => {
-    setActiveTab(route.tab);
-    setSelectedLessonIdState(route.lessonId);
-    setSelectedReadingIdState(route.readingId);
-    if (route.char) setWritingChar(route.char);
-    const current = window.history.state as AppRoute | null;
-    if (
-      !current ||
-      current.tab !== route.tab ||
-      current.lessonId !== route.lessonId ||
-      (current.readingId ?? null) !== route.readingId ||
-      (current.char ?? null) !== (route.char ?? null)
-    ) {
-      window.history.pushState(route, '', buildHash(route));
+  const handleLessonsContextChange = useCallback((ctx: LessonsViewContext) => {
+    viewSnapshotsRef.current.lessons = ctx;
+  }, []);
+
+  const handleDictionaryContextChange = useCallback((ctx: DictionaryViewContext) => {
+    viewSnapshotsRef.current.dictionary = ctx;
+  }, []);
+
+  const handleReadingContextChange = useCallback((ctx: ReadingViewContext) => {
+    viewSnapshotsRef.current.reading = ctx;
+  }, []);
+
+  const handleRadicalsContextChange = useCallback((ctx: RadicalsViewContext) => {
+    viewSnapshotsRef.current.radicals = ctx;
+  }, []);
+
+  const handlePinyinContextChange = useCallback((ctx: PinyinViewContext) => {
+    viewSnapshotsRef.current.pinyin = ctx;
+  }, []);
+
+  const handlePracticeContextChange = useCallback((ctx: PracticeViewContext) => {
+    viewSnapshotsRef.current.practice = ctx;
+  }, []);
+
+  const pushNavigate = useCallback(
+    (
+      nextRoutePatch: Partial<AppRoute>,
+      nextSnapshotsPatch?: (store: ViewContextStore) => void,
+    ) => {
+      const current = routeRef.current;
+      const snapshot = cloneSnapshots(viewSnapshotsRef.current);
+      const entry: NavStackEntry = {
+        tab: current.tab,
+        label: getContextualSourceLabel(current.tab, current.lessonId, current.readingId, snapshot),
+        scrollTop: getScrollTop(),
+        lessonId: current.lessonId,
+        readingId: current.readingId,
+        char: current.tab === 'writing' ? writingCharRef.current : current.char,
+        snapshot,
+        pushedToHistory: true,
+      };
+
+      if (nextSnapshotsPatch) {
+        nextSnapshotsPatch(viewSnapshotsRef.current);
+      }
+      setRestoredSnapshots(cloneSnapshots(viewSnapshotsRef.current));
+
+      const nextStack = [...navStackRef.current, entry];
+      navStackRef.current = nextStack;
+      setNavStack((prev) => [...prev, entry]);
+
+      const nextRoute: AppRoute = {
+        tab: nextRoutePatch.tab ?? current.tab,
+        lessonId: nextRoutePatch.lessonId !== undefined ? nextRoutePatch.lessonId : null,
+        readingId: nextRoutePatch.readingId !== undefined ? nextRoutePatch.readingId : null,
+        char: nextRoutePatch.char !== undefined ? nextRoutePatch.char : null,
+      };
+
+      applyRouteState(nextRoute);
+
+      if (typeof window !== 'undefined') {
+        const payload: HistoryPayload = {
+          route: nextRoute,
+          navDepth: nextStack.length,
+          pushedByApp: true,
+        };
+        window.history.pushState(payload, '', buildHash(nextRoute));
+      }
+
+      setScrollTop(0);
+    },
+    [applyRouteState],
+  );
+
+  const handleTabChange = useCallback(
+    (tab: NavTab) => {
+      const current = routeRef.current;
+      const resetLessonsToCatalog = tab === 'lessons' && current.tab === 'lessons';
+      const resetReadingToCatalog = tab === 'reading' && current.tab === 'reading';
+
+      if (resetLessonsToCatalog && viewSnapshotsRef.current.lessons) {
+        viewSnapshotsRef.current.lessons = {
+          ...viewSnapshotsRef.current.lessons,
+          selectedLessonId: null,
+        };
+      }
+      if (resetReadingToCatalog && viewSnapshotsRef.current.reading) {
+        viewSnapshotsRef.current.reading = {
+          ...viewSnapshotsRef.current.reading,
+          selectedPassageId: null,
+        };
+      }
+
+      navStackRef.current = [];
+      setNavStack([]);
+      setRestoredSnapshots(cloneSnapshots(viewSnapshotsRef.current));
+
+      const nextLessonId =
+        tab === 'lessons'
+          ? resetLessonsToCatalog
+            ? null
+            : current.tab === 'lessons'
+              ? current.lessonId
+              : (viewSnapshotsRef.current.lessons?.selectedLessonId ?? null)
+          : null;
+
+      const nextReadingId =
+        tab === 'reading'
+          ? resetReadingToCatalog
+            ? null
+            : current.tab === 'reading'
+              ? current.readingId
+              : (viewSnapshotsRef.current.reading?.selectedPassageId ?? null)
+          : null;
+
+      const nextRoute: AppRoute = {
+        tab,
+        lessonId: nextLessonId,
+        readingId: nextReadingId,
+        char: tab === 'writing' ? writingCharRef.current : null,
+      };
+
+      applyRouteState(nextRoute);
+
+      if (typeof window !== 'undefined') {
+        const payload: HistoryPayload = {
+          route: nextRoute,
+          navDepth: 0,
+          pushedByApp: true,
+        };
+        window.history.replaceState(payload, '', buildHash(nextRoute));
+      }
+
+      setScrollTop(0);
+    },
+    [applyRouteState],
+  );
+
+  const handleBack = useCallback(() => {
+    const stack = navStackRef.current;
+    const top = stack[stack.length - 1];
+
+    if (top?.pushedToHistory && typeof window !== 'undefined' && window.history.length > 1) {
+      window.history.back();
+      return;
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
 
-  const setSelectedLessonId = (lessonId: string | null) => {
-    navigate({ tab: 'lessons', lessonId, readingId: null, char: null });
-  };
+    if (top) {
+      const nextStack = stack.slice(0, -1);
+      navStackRef.current = nextStack;
+      setNavStack((prev) => prev.slice(0, -1));
 
-  const setSelectedReadingId = (readingId: string | null) => {
-    navigate({ tab: 'reading', lessonId: null, readingId, char: null });
-  };
+      viewSnapshotsRef.current = cloneSnapshots(top.snapshot);
+      setRestoredSnapshots(cloneSnapshots(top.snapshot));
 
-  const handleOpenLesson = (lessonId: string) => {
-    navigate({ tab: 'lessons', lessonId, readingId: null, char: null });
-  };
+      const restoredRoute: AppRoute = {
+        tab: top.tab,
+        lessonId: top.lessonId ?? null,
+        readingId: top.readingId ?? null,
+        char: top.char ?? null,
+      };
+      applyRouteState(restoredRoute);
 
-  const handleOpenWritingChar = (char: string) => {
-    navigate({ tab: 'writing', lessonId: null, readingId: null, char });
-  };
+      if (typeof window !== 'undefined') {
+        const payload: HistoryPayload = {
+          route: restoredRoute,
+          navDepth: nextStack.length,
+          pushedByApp: false,
+        };
+        window.history.replaceState(payload, '', buildHash(restoredRoute));
+      }
 
-  const handleTabChange = (tab: NavTab) => {
-    navigate({
-      tab,
-      lessonId: tab === 'lessons' ? selectedLessonId : null,
-      readingId: tab === 'reading' ? selectedReadingId : null,
-      char: tab === 'writing' ? writingChar : null,
-    });
-  };
+      restoreScrollAfterRender(top.scrollTop);
+      return;
+    }
+
+    handleTabChange('dashboard');
+  }, [applyRouteState, handleTabChange]);
+
+  const setSelectedLessonId = useCallback(
+    (lessonId: string | null) => {
+      const current = routeRef.current;
+
+      if (current.lessonId === null && lessonId !== null) {
+        pushNavigate({ tab: 'lessons', lessonId, readingId: null, char: null }, (store) => {
+          if (!store.lessons || store.lessons.selectedLessonId !== lessonId) {
+            store.lessons = {
+              levelFilter: store.lessons?.levelFilter ?? 'ALL',
+              selectedLessonId: lessonId,
+              activeLessonTab: 'vocab',
+              expandedVocabIds: {},
+              quizAnswers: {},
+              flashcardIndex: 0,
+              flashcardFlipped: false,
+              flashcardShuffled: false,
+            };
+          }
+        });
+        return;
+      }
+
+      const stack = navStackRef.current;
+      const top = stack[stack.length - 1];
+      if (lessonId === null && top?.tab === 'lessons' && !top.lessonId) {
+        handleBack();
+        return;
+      }
+
+      const nextRoute: AppRoute = {
+        tab: 'lessons',
+        lessonId,
+        readingId: null,
+        char: null,
+      };
+      applyRouteState(nextRoute);
+
+      if (viewSnapshotsRef.current.lessons) {
+        viewSnapshotsRef.current.lessons = {
+          ...viewSnapshotsRef.current.lessons,
+          selectedLessonId: lessonId,
+        };
+      }
+
+      if (typeof window !== 'undefined') {
+        const payload: HistoryPayload = {
+          route: nextRoute,
+          navDepth: navStackRef.current.length,
+          pushedByApp: true,
+        };
+        window.history.replaceState(payload, '', buildHash(nextRoute));
+      }
+
+      if (lessonId !== null) {
+        setScrollTop(0);
+      }
+    },
+    [applyRouteState, handleBack, pushNavigate],
+  );
+
+  const setSelectedReadingId = useCallback(
+    (readingId: string | null) => {
+      const current = routeRef.current;
+
+      if (current.readingId === null && readingId !== null) {
+        readingCatalogScrollTopRef.current = getScrollTop();
+        pushNavigate({ tab: 'reading', lessonId: null, readingId, char: null }, (store) => {
+          if (!store.reading || store.reading.selectedPassageId !== readingId) {
+            store.reading = {
+              levelFilter: store.reading?.levelFilter ?? 'ALL',
+              selectedPassageId: readingId,
+              flashcardIdx: 0,
+              pinyinOverride: store.reading?.pinyinOverride ?? null,
+              showTranslation: store.reading?.showTranslation ?? true,
+              showGrammarNotes: store.reading?.showGrammarNotes ?? true,
+              selectedToken: null,
+              quizAnswers: {},
+            };
+          }
+        });
+        return;
+      }
+
+      const stack = navStackRef.current;
+      const top = stack[stack.length - 1];
+      if (readingId === null && top?.tab === 'reading' && !top.readingId) {
+        handleBack();
+        return;
+      }
+
+      const returningToCatalog = current.readingId !== null && readingId === null;
+
+      const nextRoute: AppRoute = {
+        tab: 'reading',
+        lessonId: null,
+        readingId,
+        char: null,
+      };
+      applyRouteState(nextRoute);
+
+      if (viewSnapshotsRef.current.reading) {
+        viewSnapshotsRef.current.reading = {
+          ...viewSnapshotsRef.current.reading,
+          selectedPassageId: readingId,
+        };
+      }
+
+      if (typeof window !== 'undefined') {
+        const payload: HistoryPayload = {
+          route: nextRoute,
+          navDepth: navStackRef.current.length,
+          pushedByApp: true,
+        };
+        window.history.replaceState(payload, '', buildHash(nextRoute));
+      }
+
+      if (returningToCatalog) {
+        restoreScrollAfterRender(readingCatalogScrollTopRef.current);
+      } else if (readingId !== null) {
+        setScrollTop(0);
+      }
+    },
+    [applyRouteState, handleBack, pushNavigate],
+  );
+
+  const handleOpenLesson = useCallback(
+    (lessonId: string) => {
+      pushNavigate({ tab: 'lessons', lessonId, readingId: null, char: null }, (store) => {
+        if (!store.lessons || store.lessons.selectedLessonId !== lessonId) {
+          store.lessons = {
+            levelFilter: store.lessons?.levelFilter ?? 'ALL',
+            selectedLessonId: lessonId,
+            activeLessonTab: 'vocab',
+            expandedVocabIds: {},
+            quizAnswers: {},
+            flashcardIndex: 0,
+            flashcardFlipped: false,
+            flashcardShuffled: false,
+          };
+        }
+      });
+    },
+    [pushNavigate],
+  );
+
+  const handleOpenWritingChar = useCallback(
+    (char: string) => {
+      pushNavigate({ tab: 'writing', lessonId: null, readingId: null, char });
+    },
+    [pushNavigate],
+  );
+
+  const handleDashboardNavigate = useCallback(
+    (tab: NavTab) => {
+      if (tab === 'dashboard') {
+        handleTabChange('dashboard');
+        return;
+      }
+      pushNavigate({
+        tab,
+        lessonId: null,
+        readingId: null,
+        char: tab === 'writing' ? writingCharRef.current : null,
+      });
+    },
+    [handleTabChange, pushNavigate],
+  );
+
+  const topStackEntry = navStack[navStack.length - 1];
+  const currentBackAction: BackBarAction | undefined = topStackEntry
+    ? {
+        label: topStackEntry.label,
+        onBack: () => handleBack(),
+      }
+    : undefined;
 
   return (
     <AppShell
@@ -157,7 +640,7 @@ export function App() {
       {activeTab === 'dashboard' && (
         <DashboardView
           progress={progress}
-          onNavigate={handleTabChange}
+          onNavigate={handleDashboardNavigate}
           onOpenLesson={handleOpenLesson}
           onOpenWritingChar={handleOpenWritingChar}
           onSetDailyGoalXp={setDailyGoalXp}
@@ -166,7 +649,14 @@ export function App() {
         />
       )}
 
-      {activeTab === 'pinyin' && <PinyinToneLab speechRate={progress.preferences.speechRate} />}
+      {activeTab === 'pinyin' && (
+        <PinyinToneLab
+          speechRate={progress.preferences.speechRate}
+          backAction={currentBackAction}
+          preservedContext={restoredSnapshots.pinyin}
+          onContextChange={handlePinyinContextChange}
+        />
+      )}
 
       {activeTab === 'radicals' && (
         <RadicalsView
@@ -174,10 +664,18 @@ export function App() {
           onOpenWritingChar={handleOpenWritingChar}
           readingViewMode={progress.preferences.readingViewMode}
           onUpdatePreferences={updatePreferences}
+          backAction={currentBackAction}
+          preservedContext={restoredSnapshots.radicals}
+          onContextChange={handleRadicalsContextChange}
         />
       )}
 
-      {activeTab === 'grammar' && <GrammarBasicsView preferences={progress.preferences} />}
+      {activeTab === 'grammar' && (
+        <GrammarBasicsView
+          preferences={progress.preferences}
+          backAction={currentBackAction}
+        />
+      )}
 
       {activeTab === 'lessons' && (
         <LessonsView
@@ -189,6 +687,9 @@ export function App() {
           onAddXp={addXp}
           onOpenWritingChar={handleOpenWritingChar}
           onUpdatePreferences={updatePreferences}
+          backAction={currentBackAction}
+          preservedContext={restoredSnapshots.lessons}
+          onContextChange={handleLessonsContextChange}
         />
       )}
 
@@ -202,6 +703,9 @@ export function App() {
           onAddXp={addXp}
           onOpenWritingChar={handleOpenWritingChar}
           onUpdatePreferences={updatePreferences}
+          backAction={currentBackAction}
+          preservedContext={restoredSnapshots.reading}
+          onContextChange={handleReadingContextChange}
         />
       )}
 
@@ -213,6 +717,18 @@ export function App() {
           practicedHanzi={progress.practicedHanzi}
           onMarkHanziPracticed={markHanziPracticed}
           theme={progress.preferences.theme}
+          backAction={
+            topStackEntry
+              ? {
+                  label: topStackEntry.label,
+                  onBack: () => handleBack(),
+                }
+              : {
+                  label: 'Về Trang chủ',
+                  onBack: () => handleTabChange('dashboard'),
+                }
+          }
+          onNavigate={handleTabChange}
         />
       )}
 
@@ -222,11 +738,18 @@ export function App() {
           onReviewSrsCard={reviewSrsCard}
           onAddXp={addXp}
           onOpenWritingChar={handleOpenWritingChar}
+          backAction={currentBackAction}
+          preservedContext={restoredSnapshots.practice}
+          onContextChange={handlePracticeContextChange}
         />
       )}
 
       {activeTab === 'hsktest' && (
-        <HskMockTestView progress={progress} onRecordHskScore={recordHskScore} />
+        <HskMockTestView
+          progress={progress}
+          onRecordHskScore={recordHskScore}
+          backAction={currentBackAction}
+        />
       )}
 
       {activeTab === 'dictionary' && (
@@ -237,6 +760,9 @@ export function App() {
           onOpenWritingChar={handleOpenWritingChar}
           onOpenLesson={handleOpenLesson}
           onUpdatePreferences={updatePreferences}
+          backAction={currentBackAction}
+          preservedContext={restoredSnapshots.dictionary}
+          onContextChange={handleDictionaryContextChange}
         />
       )}
     </AppShell>

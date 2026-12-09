@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   CheckCircle2,
@@ -19,8 +19,10 @@ import { TONES_DATA } from '../data/pinyinData';
 import { VOCAB_DATA } from '../data/vocabData';
 import { getSrsIntervalPreviews, type SrsRating } from '../hooks/useLearningProgress';
 import type { HskLevel, LearningProgress, ToneNumber, VocabItem } from '../types/learning';
+import type { BackBarAction, PracticeViewContext } from '../types/navigation';
 import { extractUniqueHanzi, speakChinese, stripDiacritics, TONE_COLORS } from '../utils/speech';
 import { getVietnameseReading } from '../utils/vietnameseReading';
+import { BackBar } from './BackBar';
 import { SpeakButton, ToneHanzi, TonePinyin } from './ToneText';
 
 interface PracticeArenaProps {
@@ -28,6 +30,9 @@ interface PracticeArenaProps {
   onReviewSrsCard: (vocabId: string, rating: SrsRating) => void;
   onAddXp: (xp: number) => void;
   onOpenWritingChar: (char: string) => void;
+  backAction?: BackBarAction;
+  preservedContext?: PracticeViewContext;
+  onContextChange?: (ctx: PracticeViewContext) => void;
 }
 
 type PracticeMode = 'flashcards' | 'listening' | 'tonePairs' | 'dictation' | 'sentences';
@@ -47,16 +52,28 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
   onReviewSrsCard,
   onAddXp,
   onOpenWritingChar,
+  backAction,
+  preservedContext,
+  onContextChange,
 }) => {
-  const [mode, setMode] = useState<PracticeMode>('flashcards');
-  const [levelFilter, setLevelFilter] = useState<'ALL' | HskLevel>('ALL');
+  const [mode, setMode] = useState<PracticeMode>(preservedContext?.mode ?? 'flashcards');
+  const [levelFilter, setLevelFilter] = useState<'ALL' | HskLevel>(
+    preservedContext?.levelFilter ?? 'ALL'
+  );
 
   // ==================== FLASHCARD SRS STATE ====================
-  const [queueFilter, setQueueFilter] = useState<'due' | 'all'>('due');
-  const [cardIndex, setCardIndex] = useState(0);
-  const [flipped, setFlipped] = useState(false);
+  const [queueFilter, setQueueFilter] = useState<'due' | 'all'>(
+    preservedContext?.queueFilter ?? 'due'
+  );
+  const [cardIndex, setCardIndex] = useState(preservedContext?.cardIndex ?? 0);
+  const [flipped, setFlipped] = useState(preservedContext?.flipped ?? false);
   const [reviewedInSession, setReviewedInSession] = useState(0);
   const [sessionNow] = useState(() => Date.now());
+  const onContextChangeRef = useRef(onContextChange);
+
+  useEffect(() => {
+    onContextChangeRef.current = onContextChange;
+  }, [onContextChange]);
 
   const levelVocab = useMemo(
     () => (levelFilter === 'ALL' ? VOCAB_DATA : VOCAB_DATA.filter((v) => v.level === levelFilter)),
@@ -84,6 +101,16 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
 
   const deck = queueFilter === 'due' ? dueCards : allSortedCards;
   const safeCardIndex = deck.length > 0 ? Math.min(cardIndex, deck.length - 1) : 0;
+
+  useEffect(() => {
+    onContextChangeRef.current?.({
+      mode,
+      levelFilter,
+      queueFilter,
+      cardIndex: safeCardIndex,
+      flipped,
+    });
+  }, [mode, levelFilter, queueFilter, safeCardIndex, flipped]);
   const currentCard: VocabItem | undefined = deck[safeCardIndex];
   const intervalPreviews = useMemo(
     () => getSrsIntervalPreviews(currentCard ? progress.srs[currentCard.id] : undefined),
@@ -355,6 +382,14 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
 
   return (
     <div className="space-y-6">
+      {backAction && (
+        <BackBar
+          label={backAction.label}
+          contextTag={backAction.sublabel}
+          onBack={backAction.onBack}
+        />
+      )}
+
       {/* Header & Level Filter */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
@@ -376,7 +411,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                 key={lvl}
                 type="button"
                 onClick={() => handleLevelChange(lvl)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                className={`min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
                   levelFilter === lvl
                     ? 'bg-white dark:bg-[#1C1A17] text-[#1C1B18] dark:text-[#F3EFE8] shadow-xs'
                     : 'text-[#6B655D] dark:text-[#B8B0A4] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8]'
@@ -389,8 +424,8 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
         </div>
       </div>
 
-      {/* Mode Switcher Cards (5 modes responsive grid) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      {/* Mode Switcher: Compact horizontal pill strip on <lg, 5 cards on lg+ */}
+      <div className="flex lg:grid lg:grid-cols-5 gap-2 lg:gap-3 overflow-x-auto lg:overflow-visible pb-1 lg:pb-0">
         {modeItems.map((item) => {
           const Icon = item.icon;
           const active = mode === item.id;
@@ -400,23 +435,25 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
               type="button"
               data-testid={`practice-mode-${item.id}`}
               onClick={() => setMode(item.id)}
-              className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer flex items-start gap-3 ${
+              className={`shrink-0 lg:shrink min-h-[44px] px-3.5 py-2 lg:p-3.5 rounded-xl lg:rounded-2xl border text-left transition-all cursor-pointer flex items-center lg:items-start gap-2 lg:gap-3 ${
                 active
                   ? 'bg-[#C9372C] dark:bg-[#DC4B40] text-white border-[#C9372C] dark:border-[#DC4B40] shadow-md'
                   : 'bg-white dark:bg-[#1C1A17] border-[#EAE3D5] dark:border-[#342F29] hover:border-[#C9372C]/40 dark:hover:border-[#F87171]/45 text-[#1C1B18] dark:text-[#F3EFE8]'
               }`}
             >
               <div
-                className={`p-2 rounded-xl shrink-0 ${
+                className={`p-1.5 lg:p-2 rounded-lg lg:rounded-xl shrink-0 ${
                   active ? 'bg-white/15' : 'bg-[#F4EFE6] dark:bg-[#26221D] text-[#C9372C] dark:text-[#F87171]'
                 }`}
               >
-                <Icon className="w-5 h-5" />
+                <Icon className="w-4 h-4 lg:w-5 lg:h-5" />
               </div>
               <div className="min-w-0">
-                <div className="font-bold text-sm leading-snug">{item.title}</div>
+                <div className="font-bold text-xs sm:text-sm leading-snug whitespace-nowrap lg:whitespace-normal">
+                  {item.title}
+                </div>
                 <div
-                  className={`text-xs mt-0.5 leading-snug ${
+                  className={`hidden lg:block text-xs mt-0.5 leading-snug ${
                     active ? 'text-white/85' : 'text-[#6B655D] dark:text-[#B8B0A4]'
                   }`}
                 >
@@ -438,7 +475,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                 type="button"
                 data-testid="srs-filter-due"
                 onClick={() => handleQueueFilterChange('due')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                className={`min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
                   queueFilter === 'due'
                     ? 'bg-white dark:bg-[#1C1A17] text-[#C9372C] dark:text-[#F87171] shadow-xs'
                     : 'text-[#6B655D] dark:text-[#B8B0A4]'
@@ -450,7 +487,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                 type="button"
                 data-testid="srs-filter-all"
                 onClick={() => handleQueueFilterChange('all')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                className={`min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
                   queueFilter === 'all'
                     ? 'bg-white dark:bg-[#1C1A17] text-[#1C1B18] dark:text-[#F3EFE8] shadow-xs'
                     : 'text-[#6B655D] dark:text-[#B8B0A4]'
@@ -489,7 +526,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                 type="button"
                 data-testid="srs-switch-all"
                 onClick={() => handleQueueFilterChange('all')}
-                className="px-5 py-2.5 rounded-xl bg-[#C9372C] dark:bg-[#DC4B40] hover:bg-[#A62920] text-white text-sm font-bold cursor-pointer transition-colors"
+                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#C9372C] dark:bg-[#DC4B40] hover:bg-[#A62920] text-white text-sm font-bold cursor-pointer transition-colors"
               >
                 Xem Tất cả ({allSortedCards.length} thẻ)
               </button>
@@ -547,12 +584,12 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
 
                     {/* BACK */}
                     <div
-                      className={`absolute inset-0 backface-hidden rotate-y-180 rounded-3xl bg-[#FCFBF8] dark:bg-[#25221E] border-2 border-[#C9372C]/45 dark:border-[#F87171]/45 shadow-md p-6 sm:p-7 flex flex-col justify-between ${
+                      className={`absolute inset-0 backface-hidden rotate-y-180 rounded-3xl bg-[#FCFBF8] dark:bg-[#25221E] border-2 border-[#C9372C]/45 dark:border-[#F87171]/45 shadow-md p-5 sm:p-7 flex flex-col justify-between overflow-y-auto ${
                         !flipped ? 'pointer-events-none' : ''
                       }`}
                     >
                       <div className="space-y-3">
-                        <div className="flex items-start justify-between gap-2">
+                        <div className="flex flex-wrap items-start justify-between gap-2.5">
                           <div>
                             <div className="flex items-baseline gap-2.5">
                               <span className="font-hanzi text-4xl font-bold text-[#1C1B18] dark:text-[#F3EFE8]">
@@ -566,15 +603,26 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                               Đọc: {getVietnameseReading(currentCard.pinyin, currentCard.id)}
                             </div>
                           </div>
-                          <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-                            <SpeakButton text={currentCard.hanzi} rate={progress.preferences.speechRate} size="sm" />
+                          <div
+                            className="flex flex-wrap items-center gap-2.5 shrink-0"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <SpeakButton
+                              text={currentCard.hanzi}
+                              rate={progress.preferences.speechRate}
+                              size="sm"
+                            />
                             <button
                               type="button"
-                              onClick={() => onOpenWritingChar(extractUniqueHanzi(currentCard.hanzi)[0])}
-                              className="p-1.5 rounded-lg bg-[#F4EFE6] dark:bg-[#1C1A17] text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#C9372C] dark:hover:text-[#F87171] cursor-pointer"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onOpenWritingChar(extractUniqueHanzi(currentCard.hanzi)[0]);
+                              }}
+                              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3.5 py-2 rounded-xl bg-[#F4EFE6] dark:bg-[#1C1A17] border border-[#E5DDD0] dark:border-[#342F29] text-xs font-semibold text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#C9372C] dark:hover:text-[#F87171] hover:border-[#C9372C]/45 cursor-pointer transition-colors"
                               title="Tập viết chữ này"
                             >
-                              <PenTool className="w-4 h-4" />
+                              <PenTool className="w-4 h-4 shrink-0" />
+                              <span>Tập viết</span>
                             </button>
                           </div>
                         </div>
@@ -654,7 +702,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                       type="button"
                       data-testid={`srs-rate-${btn.rating}`}
                       onClick={() => handleRateCard(btn.rating)}
-                      className={`p-3 rounded-2xl border text-center transition-all cursor-pointer active:scale-95 ${btn.style}`}
+                      className={`min-h-[44px] p-3 rounded-2xl border text-center transition-all cursor-pointer active:scale-95 ${btn.style}`}
                     >
                       <div className="font-bold text-xs sm:text-sm">{btn.label}</div>
                       <div className="text-[11px] opacity-85 mt-0.5">{btn.sub}</div>
@@ -695,7 +743,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
               <button
                 type="button"
                 onClick={() => speakChinese(listeningRound.target.hanzi, 0.6)}
-                className="px-4 py-2.5 rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] border border-[#E5DDD0] dark:border-[#342F29] text-xs font-bold text-[#3A3731] dark:text-[#F3EFE8] hover:border-[#C9372C] dark:hover:border-[#F87171] cursor-pointer"
+                className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] border border-[#E5DDD0] dark:border-[#342F29] text-xs font-bold text-[#3A3731] dark:text-[#F3EFE8] hover:border-[#C9372C] dark:hover:border-[#F87171] cursor-pointer"
               >
                 🐢 Nghe chậm
               </button>
@@ -725,7 +773,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                   type="button"
                   disabled={answered}
                   onClick={() => handlePickListening(opt.id)}
-                  className={`p-4 rounded-2xl border text-left transition-all cursor-pointer disabled:cursor-default ${cls}`}
+                  className={`min-h-[44px] p-4 rounded-2xl border text-left transition-all cursor-pointer disabled:cursor-default ${cls}`}
                 >
                   <div className="font-bold text-base">{opt.meaning}</div>
                   {answered && (
@@ -755,7 +803,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
               <button
                 type="button"
                 onClick={nextListeningQuestion}
-                className="px-5 py-2.5 rounded-xl bg-[#1C1B18] dark:bg-[#26221D] hover:bg-[#C9372C] dark:hover:bg-[#DC4B40] text-white text-xs font-bold cursor-pointer border border-transparent dark:border-[#342F29]"
+                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1C1B18] dark:bg-[#26221D] hover:bg-[#C9372C] dark:hover:bg-[#DC4B40] text-white text-xs font-bold cursor-pointer border border-transparent dark:border-[#342F29]"
               >
                 Câu tiếp theo →
               </button>
@@ -780,7 +828,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
             <button
               type="button"
               onClick={() => setHideToneHanzi((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] border border-[#E5DDD0] dark:border-[#342F29] text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8] cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] border border-[#E5DDD0] dark:border-[#342F29] text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8] cursor-pointer"
             >
               {hideToneHanzi ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
               <span>{hideToneHanzi ? 'Ẩn chữ Hán (Đang bật)' : 'Hiện chữ Hán'}</span>
@@ -805,7 +853,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
               <button
                 type="button"
                 onClick={() => speakChinese(tonePairTarget.hanzi, 0.6)}
-                className="px-4 py-2.5 rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] border border-[#E5DDD0] dark:border-[#342F29] text-xs font-bold text-[#3A3731] dark:text-[#F3EFE8] hover:border-[#C9372C] dark:hover:border-[#F87171] cursor-pointer"
+                className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] border border-[#E5DDD0] dark:border-[#342F29] text-xs font-bold text-[#3A3731] dark:text-[#F3EFE8] hover:border-[#C9372C] dark:hover:border-[#F87171] cursor-pointer"
               >
                 🐢 Nghe chậm (0.6x)
               </button>
@@ -895,7 +943,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                       disabled={tonePairSubmitted}
                       data-testid={`tone1-opt-${tone}`}
                       onClick={() => setSelTone1(tone)}
-                      className={`px-3 py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer disabled:cursor-default ${
+                      className={`min-h-[44px] px-3 py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer disabled:cursor-default ${
                         selected
                           ? `${TONE_COLORS[tone].bg} ${TONE_COLORS[tone].text} ${TONE_COLORS[tone].border} ring-2 ring-current/25`
                           : 'bg-[#FBF9F5] dark:bg-[#25221E] border-[#E5DDD0] dark:border-[#342F29] text-[#3A3731] dark:text-[#F3EFE8] hover:border-[#C9372C]/50 dark:hover:border-[#F87171]/50'
@@ -920,7 +968,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                       disabled={tonePairSubmitted}
                       data-testid={`tone2-opt-${tone}`}
                       onClick={() => setSelTone2(tone)}
-                      className={`px-3 py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer disabled:cursor-default ${
+                      className={`min-h-[44px] px-3 py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer disabled:cursor-default ${
                         selected
                           ? `${TONE_COLORS[tone].bg} ${TONE_COLORS[tone].text} ${TONE_COLORS[tone].border} ring-2 ring-current/25`
                           : 'bg-[#FBF9F5] dark:bg-[#25221E] border-[#E5DDD0] dark:border-[#342F29] text-[#3A3731] dark:text-[#F3EFE8] hover:border-[#C9372C]/50 dark:hover:border-[#F87171]/50'
@@ -945,7 +993,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                 data-testid="tone-pair-submit"
                 disabled={selTone1 === null || selTone2 === null}
                 onClick={handleSubmitTonePair}
-                className="px-5 py-2.5 rounded-xl bg-[#C9372C] dark:bg-[#DC4B40] disabled:bg-[#D8CFC0] dark:disabled:bg-[#342F29] text-white disabled:text-white/60 text-xs font-bold cursor-pointer disabled:cursor-not-allowed transition-colors"
+                className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#C9372C] dark:bg-[#DC4B40] disabled:bg-[#D8CFC0] dark:disabled:bg-[#342F29] text-white disabled:text-white/60 text-xs font-bold cursor-pointer disabled:cursor-not-allowed transition-colors"
               >
                 Kiểm tra
               </button>
@@ -997,7 +1045,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                 <button
                   type="button"
                   onClick={nextTonePairQuestion}
-                  className="px-5 py-2.5 rounded-xl bg-[#1C1B18] dark:bg-[#26221D] hover:bg-[#C9372C] dark:hover:bg-[#DC4B40] text-white text-xs font-bold cursor-pointer border border-transparent dark:border-[#342F29]"
+                  className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1C1B18] dark:bg-[#26221D] hover:bg-[#C9372C] dark:hover:bg-[#DC4B40] text-white text-xs font-bold cursor-pointer border border-transparent dark:border-[#342F29]"
                 >
                   Câu tiếp theo →
                 </button>
@@ -1036,7 +1084,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
               <button
                 type="button"
                 onClick={() => speakChinese(dictationTarget.hanzi, 0.6)}
-                className="px-4 py-2.5 rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] border border-[#E5DDD0] dark:border-[#342F29] text-xs font-bold text-[#3A3731] dark:text-[#F3EFE8] hover:border-[#C9372C] dark:hover:border-[#F87171] cursor-pointer"
+                className="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] border border-[#E5DDD0] dark:border-[#342F29] text-xs font-bold text-[#3A3731] dark:text-[#F3EFE8] hover:border-[#C9372C] dark:hover:border-[#F87171] cursor-pointer"
               >
                 🐢 Nghe chậm (0.6x)
               </button>
@@ -1056,7 +1104,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
               <button
                 type="button"
                 onClick={() => setShowHanVietHint((v) => !v)}
-                className="text-xs font-semibold text-[#C4871D] dark:text-[#FBBF24] hover:underline cursor-pointer"
+                className="inline-flex items-center min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold text-[#C4871D] dark:text-[#FBBF24] hover:underline cursor-pointer"
               >
                 {showHanVietHint
                   ? `Gợi ý Hán-Việt: ${dictationTarget.hanViet} (Ẩn)`
@@ -1074,14 +1122,14 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                 onChange={(e) => setDictationInput(e.target.value)}
                 disabled={dictationResult !== 'idle'}
                 placeholder="Nhập Pinyin (vd: nihao, nǐ hǎo, lvyou)..."
-                className="flex-1 px-4 py-3 rounded-xl bg-white dark:bg-[#1C1A17] text-[#1C1B18] dark:text-[#F3EFE8] placeholder:text-[#8C8478] dark:placeholder:text-[#7E766B] border border-[#DCD2C0] dark:border-[#3A352E] focus:outline-none focus:ring-2 focus:ring-[#C9372C]/30 dark:focus:ring-[#F87171]/35 font-mono text-sm"
+                className="flex-1 min-h-[44px] px-4 py-3 rounded-xl bg-white dark:bg-[#1C1A17] text-[#1C1B18] dark:text-[#F3EFE8] placeholder:text-[#8C8478] dark:placeholder:text-[#7E766B] border border-[#DCD2C0] dark:border-[#3A352E] focus:outline-none focus:ring-2 focus:ring-[#C9372C]/30 dark:focus:ring-[#F87171]/35 font-mono text-base sm:text-sm"
               />
               {dictationResult === 'idle' && (
                 <button
                   type="submit"
                   data-testid="dictation-submit"
                   disabled={!dictationInput.trim()}
-                  className="px-5 py-3 rounded-xl bg-[#C9372C] dark:bg-[#DC4B40] disabled:bg-[#D8CFC0] dark:disabled:bg-[#342F29] text-white disabled:text-white/60 text-xs font-bold cursor-pointer disabled:cursor-not-allowed transition-colors"
+                  className="min-h-[44px] px-5 py-3 rounded-xl bg-[#C9372C] dark:bg-[#DC4B40] disabled:bg-[#D8CFC0] dark:disabled:bg-[#342F29] text-white disabled:text-white/60 text-xs font-bold cursor-pointer disabled:cursor-not-allowed transition-colors"
                 >
                   Kiểm tra
                 </button>
@@ -1127,7 +1175,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                 <button
                   type="button"
                   onClick={nextDictationQuestion}
-                  className="px-5 py-2.5 rounded-xl bg-[#1C1B18] dark:bg-[#26221D] hover:bg-[#C9372C] dark:hover:bg-[#DC4B40] text-white text-xs font-bold cursor-pointer border border-transparent dark:border-[#342F29]"
+                  className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1C1B18] dark:bg-[#26221D] hover:bg-[#C9372C] dark:hover:bg-[#DC4B40] text-white text-xs font-bold cursor-pointer border border-transparent dark:border-[#342F29]"
                 >
                   Câu tiếp theo →
                 </button>
@@ -1182,7 +1230,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                     setPickedTokenIds((prev) => prev.filter((id) => id !== tok.id));
                     setSentenceResult('idle');
                   }}
-                  className="px-4 py-2 rounded-xl bg-[#1C1B18] dark:bg-[#DC4B40] text-white font-hanzi text-xl font-bold hover:bg-[#C9372C] dark:hover:bg-[#E05C52] cursor-pointer"
+                  className="min-h-[44px] min-w-[44px] px-4 py-2 rounded-xl bg-[#1C1B18] dark:bg-[#DC4B40] text-white font-hanzi text-xl font-bold hover:bg-[#C9372C] dark:hover:bg-[#E05C52] cursor-pointer"
                 >
                   {tok.text}
                 </button>
@@ -1199,7 +1247,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                   setPickedTokenIds((prev) => [...prev, tok.id]);
                   setSentenceResult('idle');
                 }}
-                className="px-4 py-2 rounded-xl bg-white dark:bg-[#25221E] border border-[#DCD2C0] dark:border-[#342F29] hover:border-[#C9372C] dark:hover:border-[#F87171] text-[#1C1B18] dark:text-[#F3EFE8] font-hanzi text-xl font-bold shadow-2xs active:scale-95 cursor-pointer"
+                className="min-h-[44px] min-w-[44px] px-4 py-2 rounded-xl bg-white dark:bg-[#25221E] border border-[#DCD2C0] dark:border-[#342F29] hover:border-[#C9372C] dark:hover:border-[#F87171] text-[#1C1B18] dark:text-[#F3EFE8] font-hanzi text-xl font-bold shadow-2xs active:scale-95 cursor-pointer"
               >
                 {tok.text}
               </button>
@@ -1226,7 +1274,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                   type="button"
                   disabled={pickedTokens.length !== activeSentence.tokens.length}
                   onClick={checkSentence}
-                  className="px-5 py-2.5 rounded-xl bg-[#C9372C] dark:bg-[#DC4B40] disabled:bg-[#D8CFC0] dark:disabled:bg-[#342F29] text-white disabled:text-white/60 text-xs font-bold cursor-pointer disabled:cursor-not-allowed"
+                  className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#C9372C] dark:bg-[#DC4B40] disabled:bg-[#D8CFC0] dark:disabled:bg-[#342F29] text-white disabled:text-white/60 text-xs font-bold cursor-pointer disabled:cursor-not-allowed"
                 >
                   Kiểm tra đáp án
                 </button>
@@ -1234,7 +1282,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                 <button
                   type="button"
                   onClick={nextSentence}
-                  className="px-5 py-2.5 rounded-xl bg-[#1C1B18] dark:bg-[#26221D] hover:bg-[#C9372C] dark:hover:bg-[#DC4B40] text-white text-xs font-bold cursor-pointer border border-transparent dark:border-[#342F29]"
+                  className="min-h-[44px] px-5 py-2.5 rounded-xl bg-[#1C1B18] dark:bg-[#26221D] hover:bg-[#C9372C] dark:hover:bg-[#DC4B40] text-white text-xs font-bold cursor-pointer border border-transparent dark:border-[#342F29]"
                 >
                   Câu tiếp theo →
                 </button>

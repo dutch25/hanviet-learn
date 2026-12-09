@@ -68,6 +68,7 @@ interface SpeakButtonProps {
   text: string;
   rate?: number;
   label?: string;
+  ariaLabel?: string;
   size?: 'sm' | 'md' | 'lg';
   variant?: 'subtle' | 'solid' | 'ghost';
   className?: string;
@@ -77,6 +78,7 @@ export const SpeakButton: React.FC<SpeakButtonProps> = ({
   text,
   rate = 0.85,
   label,
+  ariaLabel,
   size = 'md',
   variant = 'subtle',
   className = '',
@@ -89,30 +91,32 @@ export const SpeakButton: React.FC<SpeakButtonProps> = ({
     speakChinese(text, rate, () => setSpeaking(false));
   };
 
-  const sizeStyles =
-    size === 'sm'
-      ? 'px-2 py-1 text-xs gap-1'
-      : size === 'lg'
-        ? 'px-4 py-2.5 text-sm gap-2'
-        : 'px-2.5 py-1.5 text-xs gap-1.5';
+  const sizeStyles = label
+    ? size === 'lg'
+      ? 'min-h-[44px] px-4 py-2.5 text-sm gap-2 rounded-xl'
+      : 'min-h-[44px] px-3.5 py-2 text-xs gap-1.5 rounded-xl'
+    : size === 'lg'
+      ? 'min-w-[44px] min-h-[44px] p-2.5 text-sm rounded-full'
+      : 'min-w-[44px] min-h-[44px] p-2 text-xs rounded-full';
 
   const variantStyles =
     variant === 'solid'
       ? 'bg-[#C9372C] dark:bg-[#DC4B40] text-white hover:bg-[#A62920] dark:hover:bg-[#E05C52] shadow-xs'
       : variant === 'ghost'
-        ? 'text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#C9372C] dark:hover:text-[#F87171] hover:bg-[#C9372C]/8 dark:hover:bg-[#F87171]/12'
-        : 'bg-[#F4EFE6] dark:bg-[#26221D] text-[#1C1B18] dark:text-[#F3EFE8] border border-[#E5DDD0] dark:border-[#342F29] hover:border-[#C9372C]/40 dark:hover:border-[#F87171]/45 hover:text-[#C9372C] dark:hover:text-[#F87171]';
+        ? 'text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#C9372C] dark:hover:text-[#F87171] hover:bg-[#C9372C]/10 dark:hover:bg-[#F87171]/15'
+        : 'bg-[#FDF2F0] dark:bg-[#2A1C1A] text-[#C9372C] dark:text-[#FCA5A5] border border-[#F2C9C4] dark:border-[#5C2B27] hover:bg-[#FCE6E2] dark:hover:bg-[#382320] hover:border-[#C9372C]/50 dark:hover:border-[#F87171]/50';
 
   return (
     <button
       type="button"
       onClick={handleClick}
-      title={`Nghe phát âm: ${text}`}
-      className={`inline-flex items-center justify-center rounded-lg font-medium transition-all cursor-pointer active:scale-95 ${sizeStyles} ${variantStyles} ${
-        speaking ? 'ring-2 ring-[#C9372C]/35 dark:ring-[#F87171]/45 text-[#C9372C] dark:text-[#F87171]' : ''
+      title={ariaLabel ?? `Nghe phát âm: ${text}`}
+      aria-label={ariaLabel ?? (label ? `${label}: ${text}` : `Nghe phát âm: ${text}`)}
+      className={`inline-flex items-center justify-center shrink-0 font-semibold transition-all cursor-pointer active:scale-95 ${sizeStyles} ${variantStyles} ${
+        speaking ? 'ring-2 ring-[#C9372C]/40 dark:ring-[#F87171]/45' : ''
       } ${className}`}
     >
-      <Volume2 className={`${size === 'sm' ? 'w-3.5 h-3.5' : 'w-4 h-4'} ${speaking ? 'animate-pulse' : ''}`} />
+      <Volume2 className={`${size === 'lg' ? 'w-4.5 h-4.5' : 'w-4 h-4'} shrink-0 ${speaking ? 'animate-pulse' : ''}`} />
       {label && <span>{label}</span>}
     </button>
   );

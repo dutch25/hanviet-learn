@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
   CheckCircle2,
@@ -39,13 +39,13 @@ export const ViewModeSwitcher: React.FC<ViewModeSwitcherProps> = ({
         data-testid="view-mode-list"
         aria-pressed={mode === 'list'}
         onClick={() => onChange('list')}
-        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+        className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
           mode === 'list'
             ? 'bg-white dark:bg-[#1C1A17] text-[#1C1B18] dark:text-[#F3EFE8] shadow-xs'
             : 'text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8]'
         }`}
       >
-        <List className="w-3.5 h-3.5" />
+        <List className="w-4 h-4 shrink-0" />
         <span>{listLabel}</span>
       </button>
       <button
@@ -53,13 +53,13 @@ export const ViewModeSwitcher: React.FC<ViewModeSwitcherProps> = ({
         data-testid="view-mode-flashcard"
         aria-pressed={mode === 'flashcard'}
         onClick={() => onChange('flashcard')}
-        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+        className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
           mode === 'flashcard'
             ? 'bg-white dark:bg-[#1C1A17] text-[#1C1B18] dark:text-[#F3EFE8] shadow-xs'
             : 'text-[#5C574F] dark:text-[#B8B0A4] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8]'
         }`}
       >
-        <Layers className="w-3.5 h-3.5" />
+        <Layers className="w-4 h-4 shrink-0" />
         <span>{flashcardLabel}</span>
       </button>
     </div>
@@ -73,6 +73,16 @@ interface VocabFlashcardDeckProps {
   onToggleMasteredVocab: (vocabId: string) => void;
   onOpenWritingChar: (char: string) => void;
   onOpenLesson?: (lessonId: string) => void;
+  initialIndex?: number;
+  initialFlipped?: boolean;
+  initialShuffled?: boolean;
+  initialShuffleSeed?: number;
+  onDeckStateChange?: (state: {
+    index: number;
+    flipped: boolean;
+    shuffled: boolean;
+    shuffleSeed: number;
+  }) => void;
 }
 
 export const VocabFlashcardDeck: React.FC<VocabFlashcardDeckProps> = ({
@@ -82,6 +92,11 @@ export const VocabFlashcardDeck: React.FC<VocabFlashcardDeckProps> = ({
   onToggleMasteredVocab,
   onOpenWritingChar,
   onOpenLesson,
+  initialIndex,
+  initialFlipped,
+  initialShuffled,
+  initialShuffleSeed,
+  onDeckStateChange,
 }) => {
   const itemsSignature = useMemo(() => items.map((item) => item.id).join('|'), [items]);
 
@@ -107,6 +122,11 @@ export const VocabFlashcardDeck: React.FC<VocabFlashcardDeckProps> = ({
       onToggleMasteredVocab={onToggleMasteredVocab}
       onOpenWritingChar={onOpenWritingChar}
       onOpenLesson={onOpenLesson}
+      initialIndex={initialIndex}
+      initialFlipped={initialFlipped}
+      initialShuffled={initialShuffled}
+      initialShuffleSeed={initialShuffleSeed}
+      onDeckStateChange={onDeckStateChange}
     />
   );
 };
@@ -118,11 +138,24 @@ const VocabFlashcardDeckInner: React.FC<VocabFlashcardDeckProps> = ({
   onToggleMasteredVocab,
   onOpenWritingChar,
   onOpenLesson,
+  initialIndex = 0,
+  initialFlipped = false,
+  initialShuffled = false,
+  initialShuffleSeed = 0,
+  onDeckStateChange,
 }) => {
-  const [cardIndex, setCardIndex] = useState(0);
-  const [flipped, setFlipped] = useState(false);
-  const [shuffled, setShuffled] = useState(false);
-  const [shuffleSeed, setShuffleSeed] = useState(0);
+  const [cardIndex, setCardIndex] = useState(() =>
+    Math.max(0, Math.min(initialIndex, Math.max(0, items.length - 1))),
+  );
+  const [flipped, setFlipped] = useState(initialFlipped);
+  const [shuffled, setShuffled] = useState(initialShuffled);
+  const [shuffleSeed, setShuffleSeed] = useState(initialShuffleSeed);
+  const onDeckStateChangeRef = useRef(onDeckStateChange);
+  const didMountRef = useRef(false);
+
+  useEffect(() => {
+    onDeckStateChangeRef.current = onDeckStateChange;
+  }, [onDeckStateChange]);
 
   const deckItems = useMemo(() => {
     if (!shuffled || items.length <= 1) return items;
@@ -143,6 +176,19 @@ const VocabFlashcardDeckInner: React.FC<VocabFlashcardDeckProps> = ({
   const safeIndex = Math.min(cardIndex, total - 1);
   const currentCard = deckItems[safeIndex];
 
+  useEffect(() => {
+    if (!didMountRef.current) {
+      didMountRef.current = true;
+      return;
+    }
+    onDeckStateChangeRef.current?.({
+      index: safeIndex,
+      flipped,
+      shuffled,
+      shuffleSeed,
+    });
+  }, [safeIndex, flipped, shuffled, shuffleSeed]);
+
   const goPrev = useCallback(() => {
     if (total <= 1) return;
     setFlipped(false);
@@ -160,13 +206,11 @@ const VocabFlashcardDeckInner: React.FC<VocabFlashcardDeckProps> = ({
   }, []);
 
   const toggleShuffle = () => {
-    setShuffled((prev) => {
-      const next = !prev;
-      if (next) {
-        setShuffleSeed((s) => s + 1);
-      }
-      return next;
-    });
+    const next = !shuffled;
+    setShuffled(next);
+    if (next) {
+      setShuffleSeed((s) => s + 1);
+    }
     setCardIndex(0);
     setFlipped(false);
   };
@@ -237,27 +281,27 @@ const VocabFlashcardDeckInner: React.FC<VocabFlashcardDeckProps> = ({
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={toggleShuffle}
             aria-pressed={shuffled}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-medium transition-colors cursor-pointer ${
+            className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl border font-semibold transition-colors cursor-pointer ${
               shuffled
                 ? 'bg-[#C9372C]/10 dark:bg-[#F87171]/15 text-[#C9372C] dark:text-[#F87171] border-[#C9372C]/30 dark:border-[#F87171]/35'
                 : 'bg-white dark:bg-[#1C1A17] text-[#5C574F] dark:text-[#B8B0A4] border-[#E5DDD0] dark:border-[#342F29] hover:bg-[#F4EFE6] dark:hover:bg-[#26221D]'
             }`}
           >
-            <Shuffle className="w-3.5 h-3.5" />
+            <Shuffle className="w-4 h-4 shrink-0" />
             <span>Trộn thẻ</span>
           </button>
 
           <button
             type="button"
             onClick={toggleFlip}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border bg-white dark:bg-[#1C1A17] text-[#1C1B18] dark:text-[#F3EFE8] border-[#E5DDD0] dark:border-[#342F29] hover:border-[#C9372C]/40 dark:hover:border-[#F87171]/40 font-medium transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl border bg-white dark:bg-[#1C1A17] text-[#1C1B18] dark:text-[#F3EFE8] border-[#E5DDD0] dark:border-[#342F29] hover:border-[#C9372C]/40 dark:hover:border-[#F87171]/40 font-semibold transition-colors cursor-pointer"
           >
-            <RotateCw className="w-3.5 h-3.5" />
+            <RotateCw className="w-4 h-4 shrink-0" />
             <span>Lật thẻ</span>
           </button>
         </div>
@@ -277,35 +321,38 @@ const VocabFlashcardDeckInner: React.FC<VocabFlashcardDeckProps> = ({
         className="perspective-1000 cursor-pointer select-none"
       >
         <div
-          className={`relative w-full min-h-[390px] sm:min-h-[370px] transition-transform duration-500 transform-style-3d ${
+          className={`relative w-full min-h-[420px] sm:min-h-[390px] transition-transform duration-500 transform-style-3d ${
             flipped ? 'rotate-y-180' : ''
           }`}
         >
           {/* FRONT */}
           <div
-            className={`absolute inset-0 backface-hidden rounded-3xl bg-white dark:bg-[#1C1A17] border-2 border-[#EAE3D5] dark:border-[#342F29] shadow-md p-6 sm:p-7 flex flex-col items-center justify-between text-center ${
+            className={`absolute inset-0 backface-hidden rounded-3xl bg-white dark:bg-[#1C1A17] border-2 border-[#EAE3D5] dark:border-[#342F29] shadow-md p-5 sm:p-7 flex flex-col items-center justify-between text-center ${
               flipped ? 'pointer-events-none' : ''
             }`}
           >
-            <div className="w-full flex items-center justify-between gap-2">
+            <div className="w-full flex items-center justify-between gap-2.5">
               <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-[#F4EFE6] dark:bg-[#26221D] text-[#5C574F] dark:text-[#B8B0A4]">
                 {currentCard.level} · {currentCard.partOfSpeech}
               </span>
 
-              <div className="flex items-center gap-2">
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="flex items-center gap-2.5"
+              >
                 <button
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     onToggleMasteredVocab(currentCard.id);
                   }}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold border transition-colors cursor-pointer ${
+                  className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
                     isMastered
                       ? 'bg-[#E6F4F1] dark:bg-[#132E27] text-[#146353] dark:text-[#6EE7B7] border-[#B4DFD5] dark:border-[#245E4F]'
                       : 'bg-[#FBF9F5] dark:bg-[#25221E] text-[#5C574F] dark:text-[#B8B0A4] border-[#E5DDD0] dark:border-[#342F29] hover:border-[#1D7A67]/40 dark:hover:border-[#34D399]/40'
                   }`}
                 >
-                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
                   <span>{isMastered ? '✓ Đã thuộc' : 'Đánh dấu thuộc'}</span>
                 </button>
                 <SpeakButton text={currentCard.hanzi} rate={preferences.speechRate} size="md" />
@@ -404,8 +451,11 @@ const VocabFlashcardDeckInner: React.FC<VocabFlashcardDeckProps> = ({
             </div>
 
             {/* Bottom actions */}
-            <div className="pt-3 mt-3 border-t border-[#EAE3D5] dark:border-[#342F29] flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1.5">
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="pt-3 mt-3 border-t border-[#EAE3D5] dark:border-[#342F29] flex flex-wrap items-center justify-between gap-2.5"
+            >
+              <div className="flex flex-wrap items-center gap-2.5">
                 {chars.map((ch) => (
                   <button
                     key={ch}
@@ -414,9 +464,9 @@ const VocabFlashcardDeckInner: React.FC<VocabFlashcardDeckProps> = ({
                       e.stopPropagation();
                       onOpenWritingChar(ch);
                     }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-[#F4EFE6] dark:bg-[#26221D] text-[#1C1B18] dark:text-[#F3EFE8] border border-[#E5DDD0] dark:border-[#342F29] hover:border-[#C9372C]/40 dark:hover:border-[#F87171]/40 cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#F4EFE6] dark:bg-[#26221D] text-[#1C1B18] dark:text-[#F3EFE8] border border-[#E5DDD0] dark:border-[#342F29] hover:border-[#C9372C]/40 dark:hover:border-[#F87171]/40 cursor-pointer"
                   >
-                    <PenTool className="w-3 h-3 text-[#C9372C] dark:text-[#F87171]" />
+                    <PenTool className="w-3.5 h-3.5 text-[#C9372C] dark:text-[#F87171] shrink-0" />
                     <span>Tập viết {ch}</span>
                   </button>
                 ))}
@@ -427,9 +477,9 @@ const VocabFlashcardDeckInner: React.FC<VocabFlashcardDeckProps> = ({
                       e.stopPropagation();
                       onOpenLesson(currentCard.lessonId);
                     }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-white dark:bg-[#25221E] text-[#5C574F] dark:text-[#B8B0A4] border border-[#E5DDD0] dark:border-[#342F29] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8] cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-[#25221E] text-[#5C574F] dark:text-[#B8B0A4] border border-[#E5DDD0] dark:border-[#342F29] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8] cursor-pointer"
                   >
-                    <BookOpen className="w-3 h-3" />
+                    <BookOpen className="w-3.5 h-3.5 shrink-0" />
                     <span>Mở bài học</span>
                   </button>
                 )}
@@ -441,13 +491,13 @@ const VocabFlashcardDeckInner: React.FC<VocabFlashcardDeckProps> = ({
                   e.stopPropagation();
                   onToggleMasteredVocab(currentCard.id);
                 }}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors cursor-pointer ${
                   isMastered
                     ? 'bg-[#E6F4F1] dark:bg-[#132E27] text-[#146353] dark:text-[#6EE7B7] border-[#B4DFD5] dark:border-[#245E4F]'
                     : 'bg-[#1D7A67] dark:bg-[#10B981] text-white dark:text-[#08241C] border-transparent hover:opacity-90'
                 }`}
               >
-                <CheckCircle2 className="w-3.5 h-3.5" />
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
                 <span>{isMastered ? '✓ Đã thuộc' : 'Đánh dấu thuộc'}</span>
               </button>
             </div>
@@ -461,9 +511,9 @@ const VocabFlashcardDeckInner: React.FC<VocabFlashcardDeckProps> = ({
           type="button"
           onClick={goPrev}
           disabled={total <= 1}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold bg-white dark:bg-[#1C1A17] text-[#1C1B18] dark:text-[#F3EFE8] border border-[#EAE3D5] dark:border-[#342F29] hover:border-[#C9372C]/40 dark:hover:border-[#F87171]/40 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer transition-colors"
+          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-4 py-2.5 rounded-xl text-sm font-semibold bg-white dark:bg-[#1C1A17] text-[#1C1B18] dark:text-[#F3EFE8] border border-[#EAE3D5] dark:border-[#342F29] hover:border-[#C9372C]/40 dark:hover:border-[#F87171]/40 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer transition-colors"
         >
-          <ChevronLeft className="w-4 h-4" />
+          <ChevronLeft className="w-4 h-4 shrink-0" />
           <span>Trước</span>
         </button>
 
@@ -478,10 +528,10 @@ const VocabFlashcardDeckInner: React.FC<VocabFlashcardDeckProps> = ({
           type="button"
           onClick={goNext}
           disabled={total <= 1}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold bg-[#C9372C] dark:bg-[#DC4B40] text-white hover:bg-[#A62920] dark:hover:bg-[#E05C52] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer transition-colors"
+          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-4 py-2.5 rounded-xl text-sm font-semibold bg-[#C9372C] dark:bg-[#DC4B40] text-white hover:bg-[#A62920] dark:hover:bg-[#E05C52] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer transition-colors"
         >
           <span>Sau</span>
-          <ChevronRight className="w-4 h-4" />
+          <ChevronRight className="w-4 h-4 shrink-0" />
         </button>
       </div>
     </div>

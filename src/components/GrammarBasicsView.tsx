@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
 import { BookMarked, Lightbulb, Sparkles } from 'lucide-react';
 import type { UserPreferences } from '../types/learning';
+import type { BackBarAction } from '../types/navigation';
 import { speakChinese } from '../utils/speech';
 import { getVietnameseReading } from '../utils/vietnameseReading';
+import { BackBar } from './BackBar';
 import { SpeakButton, TonePinyin } from './ToneText';
 
 interface GrammarBasicsViewProps {
   preferences: UserPreferences;
+  backAction?: BackBarAction;
 }
 
 type CategoryColor = 'vermilion' | 'jade' | 'gold' | 'indigo' | 'purple' | 'teal';
@@ -501,7 +504,10 @@ const ANALYZED_SENTENCES: AnalyzedSentence[] = [
   },
 ];
 
-export const GrammarBasicsView: React.FC<GrammarBasicsViewProps> = ({ preferences }) => {
+export const GrammarBasicsView: React.FC<GrammarBasicsViewProps> = ({
+  preferences,
+  backAction,
+}) => {
   const [sectionTab, setSectionTab] = useState<'all' | 'role' | 'pos'>('all');
   const [selectedSentenceIdx, setSelectedSentenceIdx] = useState(0);
   const [selectedPartIdx, setSelectedPartIdx] = useState<number>(0);
@@ -516,6 +522,14 @@ export const GrammarBasicsView: React.FC<GrammarBasicsViewProps> = ({ preference
 
   return (
     <div className="space-y-8">
+      {backAction && (
+        <BackBar
+          label={backAction.label}
+          contextTag={backAction.sublabel}
+          onBack={backAction.onBack}
+        />
+      )}
+
       {/* Header */}
       <div className="space-y-2">
         <span className="text-xs font-bold uppercase tracking-wider text-[#2B5EB8] dark:text-[#60A5FA]">
@@ -580,8 +594,8 @@ export const GrammarBasicsView: React.FC<GrammarBasicsViewProps> = ({ preference
           />
         </div>
 
-        {/* Sentence Selector Pills */}
-        <div className="flex flex-wrap gap-2">
+        {/* Sentence Selector Pills: compact horizontal strip on mobile, wrap pills on sm+ */}
+        <div className="flex sm:flex-wrap items-center gap-2 overflow-x-auto sm:overflow-visible pb-1 sm:pb-0">
           {ANALYZED_SENTENCES.map((s, idx) => (
             <button
               key={s.id}
@@ -590,19 +604,23 @@ export const GrammarBasicsView: React.FC<GrammarBasicsViewProps> = ({ preference
                 setSelectedSentenceIdx(idx);
                 setSelectedPartIdx(0);
               }}
-              className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-all cursor-pointer ${
+              className={`shrink-0 sm:shrink min-h-[44px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold border transition-all cursor-pointer whitespace-nowrap sm:whitespace-normal ${
                 selectedSentenceIdx === idx
                   ? 'bg-[#1C1B18] dark:bg-[#F3EFE8] text-white dark:text-[#141210] border-transparent shadow-xs'
                   : 'bg-[#FBF9F5] dark:bg-[#25221E] text-[#5C574F] dark:text-[#B8B0A4] border-[#E5DDD0] dark:border-[#342F29] hover:border-[#C9372C]'
               }`}
             >
-              {s.title}
+              <span className="sm:hidden">Mẫu {idx + 1}</span>
+              <span className="hidden sm:inline">{s.title}</span>
             </button>
           ))}
         </div>
 
         {/* Interactive Word Blocks */}
-        <div className="rounded-2xl bg-[#FBF9F5] dark:bg-[#141210] border border-[#EAE3D5] dark:border-[#342F29] p-5 space-y-4">
+        <div className="rounded-2xl bg-[#FBF9F5] dark:bg-[#141210] border border-[#EAE3D5] dark:border-[#342F29] p-4 sm:p-5 space-y-4">
+          <div className="sm:hidden text-xs font-bold text-[#7A7368] dark:text-[#B8B0A4]">
+            {activeSentence.title}
+          </div>
           <div className="flex flex-wrap gap-3">
             {activeSentence.parts.map((part, idx) => {
               const style = COLOR_STYLES[part.color];
@@ -612,7 +630,7 @@ export const GrammarBasicsView: React.FC<GrammarBasicsViewProps> = ({ preference
                   key={`${activeSentence.id}-${idx}`}
                   type="button"
                   onClick={() => setSelectedPartIdx(idx)}
-                  className={`text-left px-4 py-3 rounded-2xl border-2 transition-all cursor-pointer ${
+                  className={`min-h-[44px] text-left px-4 py-3 rounded-2xl border-2 transition-all cursor-pointer ${
                     style.badge
                   } ${isSelected ? `ring-2 ring-offset-2 dark:ring-offset-[#141210] ${style.ring} scale-[1.03] shadow-md` : 'opacity-90 hover:opacity-100'}`}
                 >
@@ -676,7 +694,7 @@ export const GrammarBasicsView: React.FC<GrammarBasicsViewProps> = ({ preference
           </h3>
         </div>
 
-        <div className="inline-flex p-1 rounded-xl bg-[#EFE9DD] dark:bg-[#26221D] border border-[#E2D9C8] dark:border-[#342F29] self-start">
+        <div className="inline-flex flex-wrap gap-1 p-1 rounded-xl bg-[#EFE9DD] dark:bg-[#26221D] border border-[#E2D9C8] dark:border-[#342F29] self-start">
           {[
             { id: 'all', label: 'Tất cả (14)' },
             { id: 'role', label: '5 Thành phần câu' },
@@ -686,7 +704,7 @@ export const GrammarBasicsView: React.FC<GrammarBasicsViewProps> = ({ preference
               key={tab.id}
               type="button"
               onClick={() => setSectionTab(tab.id as typeof sectionTab)}
-              className={`px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-bold cursor-pointer transition-colors ${
+              className={`min-h-[44px] px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold cursor-pointer transition-colors ${
                 sectionTab === tab.id
                   ? 'bg-white dark:bg-[#1C1A17] text-[#C9372C] dark:text-[#F87171] shadow-xs'
                   : 'text-[#5C574F] dark:text-[#B8B0A4]'
@@ -759,7 +777,7 @@ export const GrammarBasicsView: React.FC<GrammarBasicsViewProps> = ({ preference
                         type="button"
                         onClick={() => speakChinese(w.hanzi.split('/')[0].trim(), preferences.speechRate)}
                         title={`Nghe phát âm ${w.hanzi}`}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FBF9F5] dark:bg-[#25221E] border border-[#EAE3D5] dark:border-[#342F29] hover:border-[#C9372C] text-sm cursor-pointer transition-colors"
+                        className="inline-flex items-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-[#FBF9F5] dark:bg-[#25221E] border border-[#EAE3D5] dark:border-[#342F29] hover:border-[#C9372C] text-sm cursor-pointer transition-colors"
                       >
                         <span className="font-hanzi text-lg font-bold text-[#1C1B18] dark:text-[#F3EFE8]">
                           {w.hanzi}
