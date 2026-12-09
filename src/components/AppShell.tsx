@@ -157,7 +157,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   );
 
   return (
-    <div className="min-h-screen flex bg-[#FBF9F5] dark:bg-[#141210] text-[#1C1B18] dark:text-[#F3EFE8] transition-colors duration-200">
+    <div className="min-h-dvh flex bg-[#FBF9F5] dark:bg-[#141210] text-[#1C1B18] dark:text-[#F3EFE8] transition-colors duration-200">
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:flex-col lg:w-72 lg:fixed lg:inset-y-0 bg-[#FCFBF8] dark:bg-[#1A1815] border-r border-[#EAE3D5] dark:border-[#342F29] z-30">
         {sidebarContent}
@@ -186,8 +186,8 @@ export const AppShell: React.FC<AppShellProps> = ({
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col lg:pl-72 min-w-0">
-        {/* Top Utility Bar */}
-        <header className="sticky top-0 z-20 bg-[#FBF9F5]/90 dark:bg-[#141210]/90 backdrop-blur-md border-b border-[#EAE3D5] dark:border-[#342F29]">
+        {/* Top Utility Bar (tràn full safe-area tai thỏ, không sticky che màn hình khi cuộn) */}
+        <header className="pt-[env(safe-area-inset-top)] bg-[#FBF9F5] dark:bg-[#141210] border-b border-[#EAE3D5] dark:border-[#342F29]">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 min-h-15 py-2 flex items-center justify-between gap-3 flex-wrap sm:flex-nowrap">
             <div className="flex items-center gap-2.5 min-w-0">
               <button
@@ -282,7 +282,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         </header>
 
         {/* Main Workspace */}
-        <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">{children}</main>
+        <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">{children}</main>
       </div>
     </div>
   );
