@@ -55,10 +55,12 @@ jobs:
       - name: Package OTA web bundle
         run: |
           (cd dist && zip -r ../web-bundle.zip .)
+          CHECKSUM=$(shasum -a 256 web-bundle.zip | awk '{print $1}')
           cat <<EOF > ota-manifest.json
           {
             "version": "1.0.${{ github.run_number }}",
-            "url": "https://github.com/dutch25/hanviet-learn/releases/download/latest-ipa/web-bundle.zip"
+            "url": "https://github.com/dutch25/hanviet-learn/releases/download/latest-ipa/web-bundle.zip",
+            "checksum": "$CHECKSUM"
           }
           EOF
 

@@ -8,6 +8,7 @@ const OTA_VERSION_KEY = 'hanngu_ota_version';
 interface OtaManifest {
   version: string;
   url: string;
+  checksum?: string;
 }
 
 export async function initOtaUpdater(): Promise<void> {
@@ -74,6 +75,7 @@ export async function checkAndApplyOtaUpdate(): Promise<OtaCheckResult> {
     const bundle = await CapacitorUpdater.download({
       url: manifest.url,
       version: manifest.version,
+      ...(manifest.checksum ? { checksum: manifest.checksum } : {}),
     });
     localStorage.setItem(OTA_VERSION_KEY, manifest.version);
     await CapacitorUpdater.set(bundle);
