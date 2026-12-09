@@ -238,6 +238,57 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </section>
 
+      {/* Daily Quests (Nhiệm vụ mỗi ngày) */}
+      <section className="bg-white dark:bg-[#1C1A17] rounded-2xl border border-[#EAE3D5] dark:border-[#342F29] p-4 sm:p-5 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm sm:text-base font-extrabold text-[#1C1B18] dark:text-[#F3EFE8]">
+            🎯 Nhiệm vụ hôm nay
+          </h3>
+          <span className="text-xs font-bold text-[#C9372C] dark:text-[#F87171]">
+            {progress.dailyXp}/{progress.dailyGoalXp} XP
+          </span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {[
+            {
+              title: 'Đạt mục tiêu XP ngày',
+              done: progress.dailyXp >= progress.dailyGoalXp,
+              progressText: `${Math.min(progress.dailyXp, progress.dailyGoalXp)}/${progress.dailyGoalXp} XP`,
+              onClick: () => onNavigate('practice'),
+            },
+            {
+              title: 'Luyện đọc hiểu phân cấp',
+              done: progress.completedReadingIds.length > 0,
+              progressText: `${progress.completedReadingIds.length} bài đã đọc`,
+              onClick: () => onNavigate('reading'),
+            },
+            {
+              title: 'Tập viết chữ Hán chuẩn nét',
+              done: progress.practicedHanzi.length >= 3,
+              progressText: `${progress.practicedHanzi.length}/3 chữ`,
+              onClick: () => onNavigate('writing'),
+            },
+          ].map((quest) => (
+            <button
+              key={quest.title}
+              type="button"
+              onClick={quest.onClick}
+              className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                quest.done
+                  ? 'bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-300 dark:border-emerald-800/60'
+                  : 'bg-[#FAF6EE] dark:bg-[#26221D] border-[#E6DFD1] dark:border-[#342F29] hover:border-[#C9372C]/50'
+              }`}
+            >
+              <div>
+                <div className="text-xs font-bold text-[#1C1B18] dark:text-[#F3EFE8]">{quest.title}</div>
+                <div className="text-[11px] text-[#6E685E] dark:text-[#A39B8F] mt-0.5">{quest.progressText}</div>
+              </div>
+              <span className="text-sm">{quest.done ? '✅' : '➡️'}</span>
+            </button>
+          ))}
+        </div>
+      </section>
+
       {/* R3: Daily Study Goal Banner */}
       <section
         data-testid="daily-goal-card"
@@ -526,6 +577,57 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               lần.
             </p>
           </div>
+        </div>
+      </section>
+
+      {/* Daily Quests (Nhiệm vụ mỗi ngày) */}
+      <section className="bg-white dark:bg-[#1C1A17] rounded-2xl border border-[#EAE3D5] dark:border-[#342F29] p-4 sm:p-5 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm sm:text-base font-extrabold text-[#1C1B18] dark:text-[#F3EFE8]">
+            🎯 Nhiệm vụ hôm nay
+          </h3>
+          <span className="text-xs font-bold text-[#C9372C] dark:text-[#F87171]">
+            {progress.dailyXp}/{progress.dailyGoalXp} XP
+          </span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {[
+            {
+              title: 'Đạt mục tiêu XP ngày',
+              done: progress.dailyXp >= progress.dailyGoalXp,
+              progressText: `${Math.min(progress.dailyXp, progress.dailyGoalXp)}/${progress.dailyGoalXp} XP`,
+              onClick: () => onNavigate('practice'),
+            },
+            {
+              title: 'Luyện đọc hiểu phân cấp',
+              done: progress.completedReadingIds.length > 0,
+              progressText: `${progress.completedReadingIds.length} bài đã đọc`,
+              onClick: () => onNavigate('reading'),
+            },
+            {
+              title: 'Tập viết chữ Hán chuẩn nét',
+              done: progress.practicedHanzi.length >= 3,
+              progressText: `${progress.practicedHanzi.length}/3 chữ`,
+              onClick: () => onNavigate('writing'),
+            },
+          ].map((quest) => (
+            <button
+              key={quest.title}
+              type="button"
+              onClick={quest.onClick}
+              className={`p-3 rounded-xl border text-left transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                quest.done
+                  ? 'bg-emerald-50/70 dark:bg-emerald-950/20 border-emerald-300 dark:border-emerald-800/60'
+                  : 'bg-[#FAF6EE] dark:bg-[#26221D] border-[#E6DFD1] dark:border-[#342F29] hover:border-[#C9372C]/50'
+              }`}
+            >
+              <div>
+                <div className="text-xs font-bold text-[#1C1B18] dark:text-[#F3EFE8]">{quest.title}</div>
+                <div className="text-[11px] text-[#6E685E] dark:text-[#A39B8F] mt-0.5">{quest.progressText}</div>
+              </div>
+              <span className="text-sm">{quest.done ? '✅' : '➡️'}</span>
+            </button>
+          ))}
         </div>
       </section>
       {/* Backup & Restore Progress */}

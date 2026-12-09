@@ -51,6 +51,8 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
   };
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [localViewMode, setLocalViewMode] = useState<ReadingViewMode | null>(null);
+  const [selectedRadical, setSelectedRadical] = useState<string | null>(null);
+  const [showRadicalPicker, setShowRadicalPicker] = useState(false);
 
   const readingViewMode: ReadingViewMode = localViewMode ?? progress.preferences.readingViewMode;
 
@@ -196,10 +198,63 @@ export const DictionaryView: React.FC<DictionaryViewProps> = ({
               <span>Sổ tay ({progress.savedVocabIds.length})</span>
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => setShowRadicalPicker((v) => !v)}
+            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+              selectedRadical || showRadicalPicker
+                ? 'bg-[#C9372C]/10 text-[#C9372C] dark:text-[#F87171] border-[#C9372C]/30'
+                : 'bg-[#FBF9F5] dark:bg-[#25221E] text-[#5C574F] dark:text-[#B8B0A4] border-[#E5DDD0] dark:border-[#342F29]'
+            }`}
+          >
+            <span className="font-hanzi">部</span>
+            <span>{selectedRadical ? `Bộ: ${selectedRadical}` : 'Tra bộ thủ'}</span>
+          </button>
         </div>
 
         <ViewModeSwitcher mode={readingViewMode} onChange={handleViewModeChange} />
       </div>
+
+      {showRadicalPicker && (
+        <div className="bg-white dark:bg-[#1C1A17] border border-[#EAE3D5] dark:border-[#342F29] rounded-2xl p-3 flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] font-bold text-[#7A7368] dark:text-[#9D9589] mr-1">Chọn bộ thủ:</span>
+          {[
+            { char: '亻', label: 'Nhân' },
+            { char: '女', label: 'Nữ' },
+            { char: '口', label: 'Khẩu' },
+            { char: '氵', label: 'Thủy' },
+            { char: '木', label: 'Mộc' },
+            { char: '心', label: 'Tâm' },
+            { char: '讠', label: 'Ngôn' },
+            { char: '扌', label: 'Thủ' },
+            { char: '日', label: 'Nhật' },
+            { char: '月', label: 'Nguyệt' },
+            { char: '火', label: 'Hỏa' },
+            { char: '艹', label: 'Thảo' },
+            { char: '宀', label: 'Miên' },
+            { char: '辶', label: 'Sước' },
+          ].map((rad) => (
+            <button
+              key={rad.char}
+              type="button"
+              onClick={() => {
+                const next = selectedRadical === rad.char ? null : rad.char;
+                setSelectedRadical(next);
+                if (next) setQuery(next);
+                else setQuery('');
+              }}
+              className={`px-2.5 py-1 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${
+                selectedRadical === rad.char
+                  ? 'bg-[#C9372C] text-white border-[#C9372C]'
+                  : 'bg-[#FAF6EE] dark:bg-[#26221D] text-[#3A3731] dark:text-[#E5DFD5] border-[#E5DDD0] dark:border-[#342F29]'
+              }`}
+            >
+              <span className="font-hanzi mr-1">{rad.char}</span>
+              <span className="text-[10px] opacity-80">{rad.label}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {results.length === 0 ? (
         <div

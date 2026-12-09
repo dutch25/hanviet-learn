@@ -9,7 +9,96 @@ import {
 } from '../data/pinyinData';
 import type { PinyinSound, ToneInfo } from '../types/learning';
 import { speakChinese, TONE_COLORS } from '../utils/speech';
+import { playFeedbackSound } from '../utils/soundFeedback';
 import { SpeakButton } from './ToneText';
+
+interface DrillItem {
+  id: string;
+  category: 'tone-pair' | 'minimal-pair';
+  promptLabel: string;
+  targetHanzi: string;
+  targetPinyin: string;
+  options: { hanzi: string; pinyin: string; meaning: string }[];
+  tip: string;
+}
+
+const PINYIN_DRILL_BANK: DrillItem[] = [
+  {
+    id: 'tp-1',
+    category: 'tone-pair',
+    promptLabel: 'Cặp thanh 3 + 3 (biến điệu thành 2 + 3)',
+    targetHanzi: '你好',
+    targetPinyin: 'nǐ hǎo',
+    options: [
+      { hanzi: '你好', pinyin: 'nǐ hǎo', meaning: 'Xin chào (3+3 -> 2+3)' },
+      { hanzi: '你号', pinyin: 'nǐ hào', meaning: 'Số của bạn (3+4)' },
+      { hanzi: '泥好', pinyin: 'ní hǎo', meaning: 'Âm 2+3 (không phải từ này)' },
+    ],
+    tip: 'Hai thanh 3 đi liền nhau, chữ đầu đọc thành thanh 2 (ní hǎo).',
+  },
+  {
+    id: 'tp-2',
+    category: 'tone-pair',
+    promptLabel: 'Biến điệu của 不 (bù + thanh 4 -> bú)',
+    targetHanzi: '不是',
+    targetPinyin: 'bú shì',
+    options: [
+      { hanzi: '不是', pinyin: 'bú shì', meaning: 'Không phải (bú shì)' },
+      { hanzi: '不吃', pinyin: 'bù chī', meaning: 'Không ăn (bù + thanh 1)' },
+      { hanzi: '不来', pinyin: 'bù lái', meaning: 'Không đến (bù + thanh 2)' },
+    ],
+    tip: '不 đứng trước thanh 4 đọc đổi thành thanh 2: bú shì.',
+  },
+  {
+    id: 'tp-3',
+    category: 'tone-pair',
+    promptLabel: 'Cặp thanh 1 + 4',
+    targetHanzi: '中国',
+    targetPinyin: 'zhōng guó',
+    options: [
+      { hanzi: '中国', pinyin: 'zhōng guó', meaning: 'Trung Quốc (1+2)' },
+      { hanzi: '种果', pinyin: 'zhòng guǒ', meaning: 'Trồng quả (4+3)' },
+      { hanzi: '中过', pinyin: 'zhōng guò', meaning: 'Qua giữa (1+4)' },
+    ],
+    tip: 'Chữ 中 (thanh 1 ngang cao) + 国 (thanh 2 đi lên).',
+  },
+  {
+    id: 'mp-1',
+    category: 'minimal-pair',
+    promptLabel: 'Phân biệt âm đầu lưỡi thẳng (z) vs cong lưỡi (zh)',
+    targetHanzi: '早上',
+    targetPinyin: 'zǎo shang',
+    options: [
+      { hanzi: '早上', pinyin: 'zǎo shang', meaning: 'Buổi sáng (z - thẳng lưỡi)' },
+      { hanzi: '找上', pinyin: 'zhǎo shang', meaning: 'Tìm lên (zh - cong lưỡi)' },
+    ],
+    tip: 'Âm z đầu lưỡi chạm mặt sau răng trên, không cong lưỡi như zh.',
+  },
+  {
+    id: 'mp-2',
+    category: 'minimal-pair',
+    promptLabel: 'Phân biệt âm bật hơi (ch) vs không bật hơi (zh)',
+    targetHanzi: '吃饭',
+    targetPinyin: 'chī fàn',
+    options: [
+      { hanzi: '吃饭', pinyin: 'chī fàn', meaning: 'Ăn cơm (ch - bật hơi mạnh)' },
+      { hanzi: '知道', pinyin: 'zhī dào', meaning: 'Biết (zh - không bật hơi)' },
+    ],
+    tip: 'Âm ch phải bật luồng hơi mạnh ra ngoài, còn zh thì không.',
+  },
+  {
+    id: 'mp-3',
+    category: 'minimal-pair',
+    promptLabel: 'Phân biệt vần mũi trước (an) vs mũi sau (ang)',
+    targetHanzi: '帮助',
+    targetPinyin: 'bāng zhù',
+    options: [
+      { hanzi: '帮助', pinyin: 'bāng zhù', meaning: 'Giúp đỡ (ang - mở rộng)' },
+      { hanzi: '搬住', pinyin: 'bān zhù', meaning: 'Chuyển đến ở (an - khép)' },
+    ],
+    tip: 'Vần -ang kết thúc bằng âm ng cuống họng vang hơn -an.',
+  },
+];
 
 interface PinyinToneLabProps {
   speechRate: number;
@@ -17,8 +106,12 @@ interface PinyinToneLabProps {
 
 export const PinyinToneLab: React.FC<PinyinToneLabProps> = ({ speechRate }) => {
   const [selectedTone, setSelectedTone] = useState<ToneInfo>(TONES_DATA[0]);
-  const [activeSubTab, setActiveSubTab] = useState<'tones' | 'initials' | 'finals' | 'sandhi'>('tones');
+  const [activeSubTab, setActiveSubTab] = useState<'tones' | 'initials' | 'finals' | 'sandhi' | 'drill'>('tones');
   const [activeSound, setActiveSound] = useState<PinyinSound>(PINYIN_INITIALS[0]);
+  const [drillFilter, setDrillFilter] = useState<'all' | 'tone-pair' | 'minimal-pair'>('all');
+  const [drillIndex, setDrillIndex] = useState(0);
+  const [drillSelected, setDrillSelected] = useState<string | null>(null);
+  const [drillScore, setDrillScore] = useState({ correct: 0, total: 0 });
 
   const handleSelectTone = (tone: ToneInfo) => {
     setSelectedTone(tone);
@@ -65,6 +158,7 @@ export const PinyinToneLab: React.FC<PinyinToneLabProps> = ({ speechRate }) => {
             { id: 'initials', label: '23 Thanh mẫu' },
             { id: 'finals', label: 'Vận mẫu' },
             { id: 'sandhi', label: 'Biến điệu' },
+            { id: 'drill', label: 'Luyện nghe cặp âm' },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -448,6 +542,141 @@ export const PinyinToneLab: React.FC<PinyinToneLabProps> = ({ speechRate }) => {
           </div>
         </div>
       )}
+
+      {/* TAB 5: TONE PAIR & MINIMAL PAIR DRILL */}
+      {activeSubTab === 'drill' && (() => {
+        const filteredDrills =
+          drillFilter === 'all'
+            ? PINYIN_DRILL_BANK
+            : PINYIN_DRILL_BANK.filter((d) => d.category === drillFilter);
+        const currentDrill = filteredDrills[drillIndex % filteredDrills.length] ?? PINYIN_DRILL_BANK[0];
+
+        const handlePickOption = (hanzi: string) => {
+          if (drillSelected) return;
+          setDrillSelected(hanzi);
+          const isCorrect = hanzi === currentDrill.targetHanzi;
+          playFeedbackSound(isCorrect ? 'correct' : 'wrong');
+          setDrillScore((prev) => ({
+            correct: prev.correct + (isCorrect ? 1 : 0),
+            total: prev.total + 1,
+          }));
+        };
+
+        const handleNextDrill = () => {
+          setDrillSelected(null);
+          setDrillIndex((prev) => (prev + 1) % filteredDrills.length);
+        };
+
+        return (
+          <div className="bg-white dark:bg-[#1C1A17] rounded-2xl border border-[#E6DFD1] dark:border-[#342F29] p-5 sm:p-6 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-extrabold text-[#1C1B18] dark:text-[#F3EFE8]">
+                  Luyện nghe Cặp thanh điệu & Âm gần giống
+                </h3>
+                <p className="text-xs text-[#6E685E] dark:text-[#A39B8F] mt-0.5">
+                  Bấm Nghe âm rồi chọn đúng chữ Hán + Pinyin bạn vừa nghe được.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="px-3 py-1 rounded-full text-xs font-bold bg-[#FAF6EE] dark:bg-[#26221D] border border-[#E6DFD1] dark:border-[#342F29] text-[#1C1B18] dark:text-[#F3EFE8]">
+                  Đúng: {drillScore.correct}/{drillScore.total}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {[
+                { id: 'all', label: 'Tất cả' },
+                { id: 'tone-pair', label: 'Cặp thanh & Biến điệu' },
+                { id: 'minimal-pair', label: 'Âm gần giống (zh/z, an/ang)' },
+              ].map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => {
+                    setDrillFilter(f.id as typeof drillFilter);
+                    setDrillIndex(0);
+                    setDrillSelected(null);
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                    drillFilter === f.id
+                      ? 'bg-[#C9372C] text-white'
+                      : 'bg-[#FAF6EE] dark:bg-[#26221D] text-[#5C574F] dark:text-[#B8B0A4] border border-[#E6DFD1] dark:border-[#342F29]'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="p-5 rounded-2xl bg-[#FAF6EE] dark:bg-[#26221D] border border-[#E6DFD1] dark:border-[#342F29] space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-xs font-bold uppercase tracking-wider text-[#B45309] dark:text-[#FBBF24]">
+                  {currentDrill.promptLabel}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => speakChinese(currentDrill.targetHanzi, speechRate)}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#C9372C] text-white text-sm font-bold hover:bg-[#B02E24] transition-colors cursor-pointer"
+                >
+                  <Volume2 className="w-4 h-4" />
+                  Nghe âm mẫu
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {currentDrill.options.map((opt) => {
+                  const isPicked = drillSelected === opt.hanzi;
+                  const isTarget = opt.hanzi === currentDrill.targetHanzi;
+                  let style =
+                    'bg-white dark:bg-[#1C1A17] border-[#E6DFD1] dark:border-[#342F29] hover:border-[#C9372C]';
+                  if (drillSelected) {
+                    if (isTarget) {
+                      style = 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-500 text-emerald-800 dark:text-emerald-300';
+                    } else if (isPicked) {
+                      style = 'bg-rose-50 dark:bg-rose-950/30 border-rose-500 text-rose-800 dark:text-rose-300';
+                    }
+                  }
+                  return (
+                    <button
+                      key={opt.hanzi}
+                      type="button"
+                      onClick={() => handlePickOption(opt.hanzi)}
+                      className={`p-4 rounded-xl border text-left transition-all cursor-pointer ${style}`}
+                    >
+                      <div className="text-2xl font-bold font-serif-sc text-[#1C1B18] dark:text-[#F3EFE8]">
+                        {opt.hanzi}
+                      </div>
+                      <div className="text-sm font-mono font-semibold text-[#0F766E] dark:text-[#2DD4BF] mt-0.5">
+                        {opt.pinyin}
+                      </div>
+                      {drillSelected && (
+                        <div className="text-xs text-[#5C574F] dark:text-[#B8B0A4] mt-1">{opt.meaning}</div>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {drillSelected && (
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-[#E6DFD1] dark:border-[#342F29]">
+                  <p className="text-xs text-[#5C574F] dark:text-[#B8B0A4]">
+                    💡 <strong>Mẹo nhớ:</strong> {currentDrill.tip}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleNextDrill}
+                    className="px-4 py-2 rounded-xl bg-[#1C1B18] dark:bg-[#F3EFE8] text-white dark:text-[#1C1B18] text-xs font-bold cursor-pointer self-end sm:self-auto"
+                  >
+                    Câu tiếp theo →
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };

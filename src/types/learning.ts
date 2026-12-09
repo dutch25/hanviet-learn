@@ -226,6 +226,12 @@ export interface LearningProgress {
   masteredVocabIds: string[];
   savedVocabIds: string[];
   hskBestScores: Partial<Record<HskLevel, number>>;
+  dailyQuests?: {
+    date: string;
+    reviewsToday: number;
+    readingsToday: number;
+    practiceToday: number;
+  };
   practicedHanzi: string[];
   srs: Record<string, SrsCardState>;
   preferences: UserPreferences;
