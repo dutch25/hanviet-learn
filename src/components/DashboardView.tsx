@@ -26,6 +26,7 @@ import type {
   QuestScope,
 } from '../types/learning';
 import { getLocalDateKey, getLocalIsoWeekKey } from '../utils/quests';
+import { playFeedbackSound } from '../utils/soundFeedback';
 import { getVietnameseReading } from '../utils/vietnameseReading';
 import { SpeakButton, ToneHanzi, ToneLegendBar, TonePinyin } from './ToneText';
 
@@ -232,7 +233,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   ];
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6 animate-page-enter">
       {/* Hero Section */}
       <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#231F1D] via-[#2E2724] to-[#4A1F1B] dark:from-[#1B1815] dark:via-[#261E1B] dark:to-[#3E1916] text-[#FBF9F5] p-6 sm:p-9 shadow-lg border border-transparent dark:border-[#342F29]">
         <div
@@ -248,15 +249,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               Học tiếng Trung từ con số 0 theo tư duy{' '}
               <span className="text-[#FCA5A5]">Bộ thủ & Hán-Việt</span>
             </h2>
-            <p className="text-sm sm:text-base text-[#E5DDD0] leading-relaxed max-w-xl">
-              Không học vẹt máy móc. Mỗi chữ Hán đều được giải nghĩa tượng hình, tô màu thanh điệu, có phát âm chuẩn
-              giọng Bắc Kinh, mô phỏng thứ tự nét viết và đối chiếu trực tiếp với ngữ pháp tiếng Việt.
+            <p className="text-sm text-[#E5DDD0] leading-relaxed max-w-lg">
+              Học từng bước theo giáo trình New HSK 1–3: phát âm chuẩn, chữ Hán trực quan và luyện viết theo nét.
             </p>
             <div className="flex flex-wrap gap-3 pt-1">
               <button
                 type="button"
-                onClick={() => onOpenLesson(nextLesson.id)}
-                className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-3 rounded-xl bg-[#C9372C] hover:bg-[#B22E24] dark:bg-[#DC4B40] dark:hover:bg-[#E05C52] text-white font-semibold text-sm shadow-md transition-all cursor-pointer active:scale-[0.98]"
+                onClick={() => {
+                  playFeedbackSound('tap');
+                  onOpenLesson(nextLesson.id);
+                }}
+                className="btn-3d inline-flex items-center justify-center gap-2 min-h-[48px] px-6 py-3 rounded-2xl bg-[#C9372C] hover:bg-[#B22E24] border-[#962219] dark:bg-[#DC4B40] dark:border-[#9E2E26] text-white font-extrabold text-sm shadow-md cursor-pointer"
               >
                 <BookOpen className="w-4 h-4 shrink-0" />
                 <span>

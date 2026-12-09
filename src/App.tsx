@@ -9,6 +9,7 @@ import { PinyinToneLab } from './components/PinyinToneLab';
 import { PracticeArena } from './components/PracticeArena';
 import { QuickLookupModal } from './components/QuickLookupModal';
 import { QuestBoard } from './components/QuestBoard';
+import { isSfxEnabled, playFeedbackSound, setSfxEnabled } from './utils/soundFeedback';
 import { RadicalsView } from './components/RadicalsView';
 import { ReadingView } from './components/ReadingView';
 import { WritingStudio } from './components/WritingStudio';
@@ -204,6 +205,7 @@ export function App() {
   const [selectedReadingId, setSelectedReadingIdState] = useState<string | null>(initialRoute.readingId);
   const [writingChar, setWritingChar] = useState<string>(initialRoute.char ?? '好');
   const [quickLookupOpen, setQuickLookupOpen] = useState(false);
+  const [sfxOn, setSfxOn] = useState(() => isSfxEnabled());
 
   const routeRef = useRef<AppRoute>(initialRoute);
   const writingCharRef = useRef<string>(initialRoute.char ?? '好');
@@ -847,7 +849,7 @@ export function App() {
       )}
 
       {activeTab === 'quests' && (
-        <div className="space-y-4">
+        <div className="space-y-4 animate-page-enter">
           <QuestBoard
             dailyQuests={dailyQuests}
             weeklyQuests={weeklyQuests}
@@ -858,14 +860,32 @@ export function App() {
       )}
 
       {activeTab === 'more' && (
-        <div className="space-y-5">
-          <div>
-            <h2 className="text-xl sm:text-2xl font-extrabold text-[#1C1B18] dark:text-[#F3EFE8]">
-              Khám phá & Công cụ học tập
-            </h2>
-            <p className="text-xs sm:text-sm text-[#6B655D] dark:text-[#A39B8F] mt-1">
-              Chọn nhanh chuyên mục bạn muốn học hoặc tra cứu.
-            </p>
+        <div className="space-y-5 animate-page-enter">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-xl sm:text-2xl font-extrabold text-[#1C1B18] dark:text-[#F3EFE8]">
+                Khám phá & Công cụ học tập
+              </h2>
+              <p className="text-xs sm:text-sm text-[#6B655D] dark:text-[#A39B8F] mt-1">
+                Chọn nhanh chuyên mục bạn muốn học hoặc tra cứu.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const next = !sfxOn;
+                setSfxEnabled(next);
+                setSfxOn(next);
+                if (next) playFeedbackSound('correct');
+              }}
+              className={`min-h-[44px] px-4 py-2 rounded-xl border text-xs font-bold cursor-pointer transition-colors ${
+                sfxOn
+                  ? 'bg-[#E6F4F1] dark:bg-[#132E27] border-[#1D7A67]/40 text-[#1D7A67] dark:text-[#34D399]'
+                  : 'bg-white dark:bg-[#1C1A17] border-[#E6DFD1] dark:border-[#342F29] text-[#6B655D] dark:text-[#A39B8F]'
+              }`}
+            >
+              {sfxOn ? '🔔 Âm hiệu ứng: Bật' : '🔕 Âm hiệu ứng: Tắt'}
+            </button>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {[

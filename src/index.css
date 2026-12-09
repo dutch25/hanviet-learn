@@ -151,3 +151,95 @@ select {
 .dark ::-webkit-scrollbar-thumb:hover {
   background: rgba(184, 176, 164, 0.45);
 }
+
+/* Tactile 3D Duolingo-style button press & smooth UI micro-animations */
+.btn-3d {
+  border-bottom-width: 4px;
+  transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), border-bottom-width 0.12s ease, filter 0.15s ease;
+}
+
+.btn-3d:active:not(:disabled) {
+  transform: translateY(2px);
+  border-bottom-width: 2px;
+}
+
+@keyframes pageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-page-enter {
+  animation: pageEnter 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes popBounce {
+  0% {
+    transform: scale(0.96);
+  }
+  50% {
+    transform: scale(1.03);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-pop {
+  animation: popBounce 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes gentleShake {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-5px);
+  }
+  45% {
+    transform: translateX(5px);
+  }
+  70% {
+    transform: translateX(-3px);
+  }
+  85% {
+    transform: translateX(2px);
+  }
+}
+
+.animate-shake {
+  animation: gentleShake 0.32s ease-in-out both;
+}
+
+@keyframes floatXpUp {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.9);
+  }
+  25% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1.05);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-24px) scale(1);
+  }
+}
+
+.animate-float-xp {
+  animation: floatXpUp 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-page-enter,
+  .animate-pop,
+  .animate-shake,
+  .animate-float-xp {
+    animation: none !important;
+  }
+}

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowLeft, ArrowRight, CheckCircle2, PenTool, Sparkles, Volume2 } from 'lucide-react';
 import type { Lesson, VocabItem } from '../types/learning';
+import { playFeedbackSound } from '../utils/soundFeedback';
 import { speakChinese } from '../utils/speech';
 
 interface TextbookModeViewProps {
@@ -79,7 +80,10 @@ export const TextbookModeView: React.FC<TextbookModeViewProps> = ({
       </div>
 
       {/* Focused Step Card */}
-      <div className="bg-white dark:bg-[#1C1A17] border border-[#E6DFD1] dark:border-[#342F29] rounded-3xl p-6 sm:p-8 shadow-sm space-y-5 min-h-[280px] flex flex-col justify-between">
+      <div
+        key={stepIdx}
+        className="animate-page-enter bg-white dark:bg-[#1C1A17] border border-[#E6DFD1] dark:border-[#342F29] rounded-3xl p-6 sm:p-8 shadow-sm space-y-5 min-h-[280px] flex flex-col justify-between"
+      >
         {current.kind === 'vocab' && (
           <div className="space-y-4 text-center">
             <span className="inline-block px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-[#C9372C]/10 text-[#C9372C] dark:text-[#F87171]">
@@ -179,17 +183,24 @@ export const TextbookModeView: React.FC<TextbookModeViewProps> = ({
           {stepIdx < steps.length - 1 ? (
             <button
               type="button"
-              onClick={() => setStepIdx((i) => Math.min(steps.length - 1, i + 1))}
-              className="min-h-[44px] px-6 py-2 rounded-xl bg-[#1D7A67] text-white text-sm font-bold inline-flex items-center gap-1.5 cursor-pointer hover:opacity-95"
+              onClick={() => {
+                playFeedbackSound('tap');
+                setStepIdx((i) => Math.min(steps.length - 1, i + 1));
+              }}
+              className="btn-3d min-h-[46px] px-6 py-2.5 rounded-2xl bg-[#1D7A67] border-[#135648] text-white text-sm font-extrabold inline-flex items-center gap-1.5 cursor-pointer hover:opacity-95"
             >
               Tiếp tục
               <ArrowRight className="w-4 h-4" />
             </button>
           ) : (
-            <div className="inline-flex items-center gap-1.5 text-sm font-extrabold text-[#1D7A67] dark:text-[#34D399]">
+            <button
+              type="button"
+              onClick={() => playFeedbackSound('complete')}
+              className="animate-pop inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 text-sm font-extrabold text-[#1D7A67] dark:text-[#34D399] cursor-pointer"
+            >
               <CheckCircle2 className="w-5 h-5" />
               Hoàn thành lộ trình!
-            </div>
+            </button>
           )}
         </div>
       </div>
