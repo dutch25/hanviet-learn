@@ -49,7 +49,7 @@ jobs:
         run: |
           mkdir -p Payload
           cp -R build/App.xcarchive/Products/Applications/App.app Payload/App.app
-          codesign --force --deep --sign - Payload/App.app || true
+          rm -rf Payload/App.app/_CodeSignature
           zip -r HanNguStudio-unsigned.ipa Payload
 
       - name: Upload IPA artifact
