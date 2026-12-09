@@ -31,7 +31,7 @@ jobs:
       - name: Sync Capacitor iOS
         run: npx cap sync ios
 
-      - name: Build unsigned iOS app
+      - name: Archive unsigned iOS app
         run: |
           xcodebuild \
             -project ios/App/App.xcodeproj \
@@ -39,16 +39,17 @@ jobs:
             -configuration Release \
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
-            -derivedDataPath build \
+            -archivePath build/App.xcarchive \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            build
+            archive
 
-      - name: Package unsigned IPA
+      - name: Package IPA
         run: |
           mkdir -p Payload
-          cp -R build/Build/Products/Release-iphoneos/App.app Payload/App.app
+          cp -R build/App.xcarchive/Products/Applications/App.app Payload/App.app
+          codesign --force --deep --sign - Payload/App.app || true
           zip -r HanNguStudio-unsigned.ipa Payload
 
       - name: Upload IPA artifact
