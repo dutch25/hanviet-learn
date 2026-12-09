@@ -106,12 +106,12 @@ export const AppShell: React.FC<AppShellProps> = ({
 
     setOtaStatus('Đang kiểm tra...');
     const result = await checkAndApplyOtaUpdate();
-    if (result === 'latest') {
-      setOtaStatus('Đã mới nhất ✓');
+    if (result.status === 'latest') {
+      setOtaStatus(`Đã mới nhất (${result.detail ?? ''}) ✓`);
       window.setTimeout(() => setOtaStatus(null), 2500);
-    } else if (result === 'error') {
-      setOtaStatus('Lỗi mạng / thử lại');
-      window.setTimeout(() => setOtaStatus(null), 2500);
+    } else if (result.status === 'error') {
+      setOtaStatus(`Lỗi: ${result.detail ?? 'Không rõ'}`);
+      window.setTimeout(() => setOtaStatus(null), 6000);
     }
   };
 

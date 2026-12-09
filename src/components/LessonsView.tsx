@@ -760,7 +760,7 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
           }`}
         >
           <BookOpen className="w-4 h-4 shrink-0" />
-          <span className="truncate">Dạng Sách</span>
+          <span className="truncate">Từng bước</span>
         </button>
       </div>
 
