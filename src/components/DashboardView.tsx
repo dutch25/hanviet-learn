@@ -189,49 +189,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     }
   };
 
-  const roadmapSteps = [
-    {
-      step: '01',
-      title: 'Phát âm & 4 Thanh điệu',
-      desc: 'Đồ thị cao độ 5 bậc, bảng Thanh mẫu – Vận mẫu đối chiếu tiếng Việt, quy tắc biến điệu.',
-      action: () => onNavigate('pinyin'),
-      cta: 'Vào phòng luyện âm',
-      badge: 'Nền tảng bắt buộc',
-      accent:
-        'bg-[#C9372C]/10 dark:bg-[#F87171]/15 text-[#C9372C] dark:text-[#F87171] border-[#C9372C]/25 dark:border-[#F87171]/35',
-    },
-    {
-      step: '02',
-      title: 'Bộ thủ & Tư duy Chữ Hán',
-      desc: 'Giải mã 18 bộ thủ cốt lõi, âm Hán-Việt, mẹo nhớ tượng hình và 7 quy tắc thứ tự nét.',
-      action: () => onNavigate('radicals'),
-      cta: 'Khám phá bộ thủ',
-      badge: 'Nhớ nhanh gấp 3 lần',
-      accent:
-        'bg-[#C4871D]/12 dark:bg-[#FBBF24]/15 text-[#A16207] dark:text-[#FBBF24] border-[#C4871D]/25 dark:border-[#FBBF24]/35',
-    },
-    {
-      step: '03',
-      title: 'Khóa học HSK 1 → HSK 3',
-      desc: `${progress.completedLessonIds.length}/${LESSONS_DATA.length} bài hoàn thành · Từ vựng, hội thoại thực tế & ngữ pháp so sánh tiếng Việt.`,
-      action: () => onOpenLesson(nextLesson.id),
-      cta: `Học tiếp Bài ${nextLesson.number}`,
-      badge: 'Lộ trình trọng tâm',
-      accent:
-        'bg-[#1D7A67]/10 dark:bg-[#34D399]/15 text-[#1D7A67] dark:text-[#34D399] border-[#1D7A67]/25 dark:border-[#34D399]/35',
-    },
-    {
-      step: '04',
-      title: 'Tập viết 米字格 & Ôn tập SRS',
-      desc: 'Viết theo nét động từng stroke chuẩn xác và ôn Flashcard lặp lại ngắt quãng.',
-      action: () => onNavigate('writing'),
-      cta: 'Mở phòng tập viết',
-      badge: `${progress.practicedHanzi.length} chữ đã luyện`,
-      accent:
-        'bg-[#2B5EB8]/10 dark:bg-[#60A5FA]/15 text-[#2B5EB8] dark:text-[#60A5FA] border-[#2B5EB8]/25 dark:border-[#60A5FA]/35',
-    },
-  ];
-
   return (
     <div className="space-y-6 animate-page-enter">
       {/* Hero Section */}
@@ -607,50 +564,47 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      {/* Visual 4-Step Learning Roadmap */}
+      {/* Quick Level Progress & 4 Tactile Shortcuts */}
       <section className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="text-lg font-bold text-[#1C1B18] dark:text-[#F3EFE8]">
-              Lộ trình 4 bước chinh phục tiếng Trung
-            </h3>
-            <p className="text-xs sm:text-sm text-[#6E675C] dark:text-[#A8A095]">
-              Đi theo thứ tự bên dưới để xây nền tảng phát âm, chữ viết và phản xạ giao tiếp vững chắc nhất.
-            </p>
-          </div>
-        </div>
-
-        <div className="grid sm:grid-cols-2 gap-4">
-          {roadmapSteps.map((item) => (
-            <div
-              key={item.step}
-              className="group bg-white dark:bg-[#1C1A17] rounded-2xl border border-[#EAE3D5] dark:border-[#342F29] hover:border-[#C9372C]/40 dark:hover:border-[#F87171]/45 p-5 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between"
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {[
+            {
+              label: 'Khóa học HSK',
+              sub: `${progress.completedLessonIds.length}/${LESSONS_DATA.length} bài`,
+              accent: 'bg-[#FFF5F5] dark:bg-[#2E1918] border-[#F5C2BE] dark:border-[#6E2823] text-[#C9372C] dark:text-[#F87171]',
+              onClick: () => onNavigate('lessons'),
+            },
+            {
+              label: 'Tập viết chữ Hán',
+              sub: `${progress.practicedHanzi.length} chữ đã viết`,
+              accent: 'bg-[#EAF0FB] dark:bg-[#162544] border-[#C1D3F5] dark:border-[#2B4C8C] text-[#2B5EB8] dark:text-[#60A5FA]',
+              onClick: () => onNavigate('writing'),
+            },
+            {
+              label: 'Thi thử HSK 1–3',
+              sub: 'Bấm giờ thực chiến',
+              accent: 'bg-[#FEF6E4] dark:bg-[#2E2513] border-[#F3D89B] dark:border-[#6B501B] text-[#B45309] dark:text-[#FBBF24]',
+              onClick: () => onNavigate('hsktest'),
+            },
+            {
+              label: 'Từ điển & Bộ thủ',
+              sub: `${VOCAB_DATA.length} từ · 16 bộ`,
+              accent: 'bg-[#E6F4F1] dark:bg-[#132E27] border-[#B4DFD5] dark:border-[#245E4F] text-[#1D7A67] dark:text-[#34D399]',
+              onClick: () => onNavigate('dictionary'),
+            },
+          ].map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              onClick={() => {
+                playFeedbackSound('tap');
+                item.onClick();
+              }}
+              className={`btn-3d p-4 rounded-2xl border text-left cursor-pointer space-y-1 ${item.accent}`}
             >
-              <div>
-                <div className="flex items-center justify-between gap-2 mb-3">
-                  <span className="font-mono text-xs font-bold text-[#6E675C] dark:text-[#A8A095]">
-                    BƯỚC {item.step}
-                  </span>
-                  <span className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${item.accent}`}>
-                    {item.badge}
-                  </span>
-                </div>
-                <h4 className="text-base font-bold text-[#1C1B18] dark:text-[#F3EFE8] group-hover:text-[#C9372C] dark:group-hover:text-[#F87171] transition-colors">
-                  {item.title}
-                </h4>
-                <p className="text-sm text-[#5C574F] dark:text-[#A8A095] mt-1.5 leading-relaxed">{item.desc}</p>
-              </div>
-              <div className="mt-4 pt-3 border-t border-[#F1EAE0] dark:border-[#2E2923]">
-                <button
-                  type="button"
-                  onClick={item.action}
-                  className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-[#FAF6EE] dark:bg-[#26221D] border border-[#E6DFD1] dark:border-[#342F29] hover:border-[#C9372C]/50 text-sm font-semibold text-[#C9372C] dark:text-[#F87171] hover:gap-2.5 transition-all cursor-pointer"
-                >
-                  <span>{item.cta}</span>
-                  <ArrowRight className="w-4 h-4 shrink-0" />
-                </button>
-              </div>
-            </div>
+              <div className="text-sm font-extrabold">{item.label}</div>
+              <div className="text-[11px] font-semibold opacity-80">{item.sub}</div>
+            </button>
           ))}
         </div>
       </section>
