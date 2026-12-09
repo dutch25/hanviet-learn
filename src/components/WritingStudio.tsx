@@ -674,10 +674,11 @@ export const WritingStudio: React.FC<WritingStudioProps> = ({
           </div>
 
           {/* Mi Zi Ge Practice Square */}
-          <div
-            style={{ width: boardSize, height: boardSize }}
-            className="relative max-w-full aspect-square rounded-2xl mizige-grid border-2 border-[#C9372C]/55 dark:border-[#F87171]/50 shadow-inner overflow-hidden select-none touch-none"
-          >
+          <div className="w-full flex justify-center py-1">
+            <div
+              style={{ width: boardSize, height: boardSize }}
+              className="relative mx-auto flex items-center justify-center max-w-full aspect-square rounded-3xl mizige-grid border-2 border-[#C9372C]/55 dark:border-[#F87171]/50 shadow-md overflow-hidden select-none touch-none"
+            >
             {mode !== 'freehand' ? (
               <div ref={writerContainerRef} className="w-full h-full" />
             ) : (
@@ -702,6 +703,7 @@ export const WritingStudio: React.FC<WritingStudioProps> = ({
                 />
               </>
             )}
+          </div>
           </div>
 
           {/* Feedback & Controls */}

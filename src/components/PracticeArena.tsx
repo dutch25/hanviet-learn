@@ -149,6 +149,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
 
   const handleRateCard = (rating: SrsRating) => {
     if (!currentCard) return;
+    playFeedbackSound(rating === 'again' ? 'wrong' : rating === 'hard' ? 'tap' : 'correct');
     const srsEntry = progress.srs[currentCard.id];
     const wasDue = !srsEntry || srsEntry.nextReviewAt <= sessionNow;
     onReviewSrsCard(currentCard.id, rating);
@@ -916,7 +917,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                       type="button"
                       data-testid={`srs-rate-${btn.rating}`}
                       onClick={() => handleRateCard(btn.rating)}
-                      className={`min-h-[44px] p-3 rounded-2xl border text-center transition-all cursor-pointer active:scale-95 ${btn.style}`}
+                      className={`btn-3d min-h-[48px] p-3 rounded-2xl border text-center cursor-pointer ${btn.style}`}
                     >
                       <div className="font-bold text-xs sm:text-sm">{btn.label}</div>
                       <div className="text-[11px] opacity-85 mt-0.5">{btn.sub}</div>

@@ -675,6 +675,7 @@ export function App() {
       onUpdatePreferences={updatePreferences}
       onOpenQuickLookup={() => setQuickLookupOpen(true)}
     >
+      <div key={activeTab} className="animate-page-enter">
       {activeTab === 'dashboard' && (
         <DashboardView
           progress={progress}
@@ -900,8 +901,11 @@ export function App() {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => handleTabChange(item.id)}
-                className="p-4 rounded-2xl bg-white dark:bg-[#1C1A17] border border-[#E6DFD1] dark:border-[#342F29] hover:border-[#C9372C] text-left transition-all cursor-pointer space-y-1 min-h-[76px]"
+                onClick={() => {
+                  playFeedbackSound('tap');
+                  handleTabChange(item.id);
+                }}
+                className="btn-3d p-4 rounded-2xl bg-white dark:bg-[#1C1A17] border border-[#E6DFD1] dark:border-[#342F29] hover:border-[#C9372C] text-left cursor-pointer space-y-1 min-h-[80px] shadow-2xs"
               >
                 <div className="text-base font-extrabold text-[#1C1B18] dark:text-[#F3EFE8]">{item.title}</div>
                 <div className="text-xs text-[#6B655D] dark:text-[#A39B8F]">{item.desc}</div>
@@ -910,6 +914,7 @@ export function App() {
           </div>
         </div>
       )}
+      </div>
 
       <QuickLookupModal
         open={quickLookupOpen}
