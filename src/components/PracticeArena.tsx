@@ -725,19 +725,20 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
                 <div
                   onClick={() => {
                     const next = !flipped;
+                    playFeedbackSound('tap');
                     setFlipped(next);
                     if (next) speakChinese(currentCard.hanzi, progress.preferences.speechRate);
                   }}
-                  className="perspective-1000 cursor-pointer select-none"
+                  className="flip-perspective cursor-pointer select-none"
                 >
                   <div
-                    className={`relative w-full min-h-[360px] transition-transform duration-500 transform-style-3d ${
-                      flipped ? 'rotate-y-180' : ''
+                    className={`flip-inner w-full min-h-[360px] ${
+                      flipped ? 'is-flipped' : ''
                     }`}
                   >
                     {/* FRONT */}
                     <div
-                      className={`absolute inset-0 backface-hidden rounded-3xl bg-white dark:bg-[#1C1A17] border-2 border-[#EAE3D5] dark:border-[#342F29] shadow-md p-7 flex flex-col items-center justify-between text-center ${
+                      className={`flip-face absolute inset-0 rounded-3xl bg-white dark:bg-[#1C1A17] border-2 border-[#EAE3D5] dark:border-[#342F29] shadow-md p-7 flex flex-col items-center justify-between text-center ${
                         flipped ? 'pointer-events-none' : ''
                       }`}
                     >
@@ -771,7 +772,7 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
 
                     {/* BACK */}
                     <div
-                      className={`absolute inset-0 backface-hidden rotate-y-180 rounded-3xl bg-[#FCFBF8] dark:bg-[#25221E] border-2 border-[#C9372C]/45 dark:border-[#F87171]/45 shadow-md p-5 sm:p-7 flex flex-col justify-between overflow-y-auto ${
+                      className={`flip-face flip-face-back absolute inset-0 rounded-3xl bg-[#FCFBF8] dark:bg-[#25221E] border-2 border-[#C9372C]/45 dark:border-[#F87171]/45 shadow-md p-5 sm:p-7 flex flex-col justify-between overflow-y-auto ${
                         !flipped ? 'pointer-events-none' : ''
                       }`}
                     >
