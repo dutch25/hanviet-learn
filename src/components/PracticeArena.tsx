@@ -91,13 +91,26 @@ export const PracticeArena: React.FC<PracticeArenaProps> = ({
     [levelFilter]
   );
 
+  const activeLessonVocabIds = useMemo(() => {
+    const unlockedIds = new Set<string>();
+    const completedSet = new Set(progress.completedLessonIds);
+    const nextLesson = LESSONS_DATA.find((l) => !completedSet.has(l.id)) ?? LESSONS_DATA[0];
+    LESSONS_DATA.forEach((l) => {
+      if (completedSet.has(l.id) || (nextLesson && l.id === nextLesson.id)) {
+        l.vocabIds.forEach((id) => unlockedIds.add(id));
+      }
+    });
+    return unlockedIds;
+  }, [progress.completedLessonIds]);
+
   const dueCards = useMemo(
     () =>
       levelVocab.filter((v) => {
+        if (!activeLessonVocabIds.has(v.id) && !progress.srs[v.id]) return false;
         const s = progress.srs[v.id];
         return !s || s.nextReviewAt <= sessionNow;
       }),
-    [levelVocab, progress.srs, sessionNow]
+    [activeLessonVocabIds, levelVocab, progress.srs, sessionNow]
   );
 
   const allSortedCards = useMemo(() => {
