@@ -4,6 +4,7 @@ import {
   BookOpen,
   BookOpenText,
   Compass,
+  Download,
   Flame,
   Gauge,
   Languages,
@@ -142,6 +143,15 @@ export const AppShell: React.FC<AppShellProps> = ({
         <p className="text-[11px] text-[#7A7368] dark:text-[#9D9589] mt-2">
           Tiến độ tự động lưu trên trình duyệt của bạn.
         </p>
+        <a
+          href="https://github.com/dutch25/hanviet-learn/releases/download/latest-ipa/HanNguStudio-unsigned.ipa"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-3 w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-[#25221E] border border-[#E5DDD0] dark:border-[#342F29] hover:border-[#C9372C]/50 dark:hover:border-[#F87171]/50 text-xs font-semibold text-[#1C1B18] dark:text-[#F3EFE8] transition-colors"
+        >
+          <Download className="w-3.5 h-3.5 text-[#C9372C] dark:text-[#F87171]" />
+          <span>Tải App iOS (.ipa)</span>
+        </a>
       </div>
     </div>
   );

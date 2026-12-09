@@ -5,6 +5,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-ipa:
     runs-on: macos-latest
@@ -53,3 +56,12 @@ jobs:
         with:
           name: HanNguStudio-unsigned-ipa
           path: HanNguStudio-unsigned.ipa
+
+      - name: Publish latest IPA to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-ipa
+          name: HánNgữ Studio iOS (Latest IPA)
+          body: File `.ipa` (unsigned) tự động build từ nhánh `main`. Tải về và cài bằng Sideloadly / AltStore / SideStore.
+          files: HanNguStudio-unsigned.ipa
+          make_latest: true
