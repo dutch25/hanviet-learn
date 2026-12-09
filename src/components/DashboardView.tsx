@@ -37,6 +37,7 @@ interface DashboardViewProps {
   onNavigate: (tab: NavTab) => void;
   onOpenLesson: (lessonId: string) => void;
   onOpenWritingChar: (char: string) => void;
+  onOpenDictionaryWord?: (hanzi: string) => void;
   onSetDailyGoalXp?: (goal: number) => void;
   onExportProgress?: () => string;
   onImportProgress?: (rawJson: string) => boolean;
@@ -62,6 +63,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onNavigate,
   onOpenLesson,
   onOpenWritingChar,
+  onOpenDictionaryWord,
   onSetDailyGoalXp,
   onExportProgress,
   onImportProgress,
@@ -242,10 +244,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         <div className="relative z-10 grid lg:grid-cols-12 gap-6 items-center">
           <div className="lg:col-span-7 space-y-4">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-medium text-[#FDE68A]">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Thiết kế riêng cho người Việt · Trực quan · Dễ hiểu</span>
-            </div>
             <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight leading-tight">
               Học tiếng Trung từ con số 0 theo tư duy{' '}
               <span className="text-[#FCA5A5]">Bộ thủ & Hán-Việt</span>
@@ -353,7 +351,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <div className="mt-3.5 pt-3 border-t border-[#EAE3D5] dark:border-[#342F29] flex flex-wrap items-center justify-between gap-2.5">
                 <button
                   type="button"
-                  onClick={() => onNavigate('dictionary')}
+                  onClick={() =>
+                    onOpenDictionaryWord ? onOpenDictionaryWord(wordOfDay.hanzi) : onNavigate('dictionary')
+                  }
                   className="text-xs font-bold text-[#C9372C] dark:text-[#F87171] hover:underline cursor-pointer"
                 >
                   Xem chi tiết trong Từ điển →

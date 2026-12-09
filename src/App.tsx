@@ -682,6 +682,26 @@ export function App() {
           onNavigate={handleDashboardNavigate}
           onOpenLesson={handleOpenLesson}
           onOpenWritingChar={handleOpenWritingChar}
+          onOpenDictionaryWord={(hanzi) => {
+            viewSnapshotsRef.current.dictionary = {
+              ...(viewSnapshotsRef.current.dictionary ?? {
+                levelFilter: 'ALL',
+                savedOnly: false,
+                selectedRadical: null,
+                showRadicalPicker: false,
+                expandedIds: {},
+                flashcardIndex: 0,
+                flashcardFlipped: false,
+              }),
+              query: hanzi,
+            };
+            setRestoredSnapshots((prev) => ({
+              ...prev,
+              dictionary: viewSnapshotsRef.current.dictionary,
+            }));
+            setRestoreToken((t) => t + 1);
+            handleTabChange('dictionary');
+          }}
           onSetDailyGoalXp={setDailyGoalXp}
           onExportProgress={exportProgressJson}
           onImportProgress={importProgressJson}

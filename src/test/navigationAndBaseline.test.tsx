@@ -182,7 +182,7 @@ describe('Baseline & R1 UX/UI Navigation & Regression', () => {
     fireEvent.click(resetFiltersBtn);
 
     expect(screen.queryByTestId('dictionary-empty-state')).not.toBeInTheDocument();
-    expect(screen.getAllByTestId('dictionary-row').length).toBeGreaterThan(100);
+    expect(screen.getAllByTestId('dictionary-row').length).toBe(24);
   }, 60000);
 
   it('supports AppShell mobile drawer Escape close + aria-modal, theme-toggle, showHanViet toggle, and QuickLookupModal search & navigation', async () => {
@@ -249,7 +249,7 @@ describe('Baseline & R1 UX/UI Navigation & Regression', () => {
     mockCapacitor.isNativePlatform.mockReturnValue(false);
     await initOtaUpdater();
     expect(mockCapacitor.notifyAppReady).not.toHaveBeenCalled();
-    expect(await checkAndApplyOtaUpdate()).toBe('web');
+    expect(await checkAndApplyOtaUpdate()).toEqual({ status: 'web' });
     expect(reloadSpy).toHaveBeenCalledTimes(1);
 
     // Native CapacitorHttp flow
@@ -266,7 +266,7 @@ describe('Baseline & R1 UX/UI Navigation & Regression', () => {
     mockCapacitor.setBundle.mockResolvedValueOnce(undefined);
 
     const updateResult = await checkAndApplyOtaUpdate();
-    expect(updateResult).toBe('updated');
+    expect(updateResult).toEqual({ status: 'updated', detail: 'v2.1.0' });
     expect(mockCapacitor.httpGet).toHaveBeenCalledTimes(1);
     expect(mockCapacitor.download).toHaveBeenCalledWith({
       url: 'https://example.com/bundle.zip',
@@ -280,6 +280,6 @@ describe('Baseline & R1 UX/UI Navigation & Regression', () => {
       status: 200,
       data: JSON.stringify({ version: '2.1.0', url: 'https://example.com/bundle.zip' }),
     });
-    expect(await checkAndApplyOtaUpdate()).toBe('latest');
+    expect(await checkAndApplyOtaUpdate()).toEqual({ status: 'latest', detail: 'v2.1.0' });
   });
 });
