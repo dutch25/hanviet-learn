@@ -935,6 +935,31 @@ export const LessonsView: React.FC<LessonsViewProps> = ({
           </div>
         </div>
       )}
+
+      {/* Bottom Lesson Navigation */}
+      <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => handleChangeLesson(null)}
+          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white dark:bg-[#1C1A17] border border-[#EAE3D5] dark:border-[#342F29] text-sm font-semibold text-[#1C1B18] dark:text-[#F3EFE8] hover:border-[#C9372C]/50 cursor-pointer"
+        >
+          <ArrowLeft className="w-4 h-4" /> Về danh sách bài học
+        </button>
+
+        {(() => {
+          const next = LESSONS_DATA.find((l) => l.number === selectedLesson.number + 1);
+          if (!next) return null;
+          return (
+            <button
+              type="button"
+              onClick={() => handleChangeLesson(next.id)}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#C9372C] dark:bg-[#DC4B40] text-white text-sm font-bold shadow-xs hover:opacity-95 cursor-pointer"
+            >
+              <span>Bài tiếp: {next.title} →</span>
+            </button>
+          );
+        })()}
+      </div>
     </div>
   );
 };

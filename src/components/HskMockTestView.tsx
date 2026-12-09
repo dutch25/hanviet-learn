@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Award, CheckCircle2, Clock, GraduationCap, RotateCcw, Volume2, XCircle } from 'lucide-react';
 import { HSK_MOCK_EXAMS, type HskMockExam } from '../data/hskTestData';
 import type { HskLevel, LearningProgress } from '../types/learning';
@@ -16,6 +16,15 @@ export const HskMockTestView: React.FC<HskMockTestViewProps> = ({ progress, onRe
   const [submitted, setSubmitted] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(0);
 
+  const handleSubmit = useCallback(() => {
+    if (!activeExam || submitted) return;
+    const correctCount = activeExam.questions.filter((q) => answers[q.id] === q.correctIndex).length;
+    const percent = Math.round((correctCount / activeExam.questions.length) * 100);
+    setSubmitted(true);
+    onRecordHskScore(activeExam.level, percent);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [activeExam, answers, onRecordHskScore, submitted]);
+
   useEffect(() => {
     if (!activeExam || submitted) return;
     const timer = window.setInterval(() => {
@@ -30,19 +39,19 @@ export const HskMockTestView: React.FC<HskMockTestViewProps> = ({ progress, onRe
     return () => window.clearInterval(timer);
   }, [activeExam, submitted]);
 
+  // Auto-submit when countdown hits 00:00
+  useEffect(() => {
+    if (activeExam && !submitted && secondsLeft === 0) {
+      handleSubmit();
+    }
+  }, [activeExam, secondsLeft, submitted, handleSubmit]);
+
   const startExam = (exam: HskMockExam) => {
     setActiveExam(exam);
     setAnswers({});
     setSubmitted(false);
     setSecondsLeft(exam.durationMinutes * 60);
-  };
-
-  const handleSubmit = () => {
-    if (!activeExam || submitted) return;
-    const correctCount = activeExam.questions.filter((q) => answers[q.id] === q.correctIndex).length;
-    const percent = Math.round((correctCount / activeExam.questions.length) * 100);
-    setSubmitted(true);
-    onRecordHskScore(activeExam.level, percent);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const formatTime = (sec: number) => {
@@ -164,13 +173,22 @@ export const HskMockTestView: React.FC<HskMockTestViewProps> = ({ progress, onRe
               Bạn nhận được +{passed ? 40 : 15} XP. Xem giải thích chi tiết từng câu bên dưới.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => startExam(activeExam)}
-            className="shrink-0 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white dark:bg-[#1C1A17] text-[#1C1B18] dark:text-[#F3EFE8] text-xs font-bold shadow-xs cursor-pointer"
-          >
-            <RotateCcw className="w-4 h-4" /> Làm lại đề này
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setActiveExam(null)}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white dark:bg-[#1C1A17] text-[#1C1B18] dark:text-[#F3EFE8] text-xs font-bold shadow-xs cursor-pointer"
+            >
+              ← Về danh sách đề
+            </button>
+            <button
+              type="button"
+              onClick={() => startExam(activeExam)}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/90 dark:bg-[#25221E] text-[#1C1B18] dark:text-[#F3EFE8] text-xs font-bold shadow-xs cursor-pointer"
+            >
+              <RotateCcw className="w-4 h-4" /> Làm lại đề này
+            </button>
+          </div>
         </div>
       )}
 

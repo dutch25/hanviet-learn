@@ -964,6 +964,17 @@ export const ReadingView: React.FC<ReadingViewProps> = ({
           })}
         </div>
       </div>
+
+      {/* Bottom Reading Navigation */}
+      <div className="pt-2 flex items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={() => handleOpenPassage(null)}
+          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white dark:bg-[#1C1A17] border border-[#EAE3D5] dark:border-[#342F29] text-sm font-semibold text-[#1C1B18] dark:text-[#F3EFE8] hover:border-[#C9372C]/50 cursor-pointer"
+        >
+          <ArrowLeft className="w-4 h-4" /> Về danh sách bài đọc
+        </button>
+      </div>
     </div>
   );
 };
