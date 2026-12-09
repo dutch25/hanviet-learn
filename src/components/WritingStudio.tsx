@@ -15,6 +15,7 @@ import { VOCAB_DATA } from '../data/vocabData';
 import type { NavTab, ThemeMode } from '../types/learning';
 import type { BackBarAction } from '../types/navigation';
 import { extractUniqueHanzi, speakChinese } from '../utils/speech';
+import { playFeedbackSound } from '../utils/soundFeedback';
 import { getVietnameseReading } from '../utils/vietnameseReading';
 import { BackBar } from './BackBar';
 import { SpeakButton } from './ToneText';
@@ -320,6 +321,7 @@ export const WritingStudio: React.FC<WritingStudioProps> = ({
           message: `Hoàn hảo! Bạn đã viết xong chữ "${targetChar}" với ${summary.totalMistakes} lỗi (+15 XP).`,
         });
         callbacksRef.current.onMarkHanziPracticed(targetChar);
+        playFeedbackSound('complete');
         speakChinese(targetChar, callbacksRef.current.speechRate);
       },
     });
