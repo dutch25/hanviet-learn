@@ -640,6 +640,7 @@ export const SequentialLessonWorkspace: React.FC<SequentialLessonWorkspaceProps>
             speechRate={progress.preferences.speechRate}
             importRevision={importRevision}
             onOpenImporter={onOpenImporter}
+            scope="textbook"
           />
         </section>
       )}
@@ -919,6 +920,7 @@ export const SequentialLessonWorkspace: React.FC<SequentialLessonWorkspaceProps>
               speechRate={progress.preferences.speechRate}
               importRevision={importRevision}
               onOpenImporter={onOpenImporter}
+              scope="workbook"
             />
           )}
 

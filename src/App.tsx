@@ -4,6 +4,7 @@ import { DictionaryView } from './components/DictionaryView';
 import { HskMockTestView } from './components/HskMockTestView';
 import { MaterialImporterModal } from './components/MaterialImporterModal';
 import { MinimalShell, type SecondaryToolId } from './components/MinimalShell';
+import { GrammarBasicsView } from './components/GrammarBasicsView';
 import { PinyinToneLab } from './components/PinyinToneLab';
 import { PracticeArena } from './components/PracticeArena';
 import { QuickLookupModal } from './components/QuickLookupModal';
@@ -20,6 +21,7 @@ type ActiveToolOverlay =
   | { kind: 'writing'; char: string }
   | { kind: 'dictionary' }
   | { kind: 'pinyin' }
+  | { kind: 'grammar' }
   | { kind: 'practice' }
   | { kind: 'hsktest' }
   | null;
@@ -350,7 +352,7 @@ export function App() {
           <div className="relative z-10 w-full max-w-5xl max-h-[92dvh] overflow-y-auto overscroll-contain rounded-3xl bg-[#FBF9F5] dark:bg-[#141210] border border-[#EAE3D5] dark:border-[#342F29] shadow-2xl p-4 sm:p-6">
             <div className="flex items-center justify-between gap-2 pb-3 mb-4 border-b border-[#EAE3D5] dark:border-[#342F29]">
               <span className="text-xs font-bold text-[#6E675C] dark:text-[#A8A095]">
-                Đang giữ nguyên tiến độ Bài {activeLesson.number} ({activeLesson.chineseTitle})
+                Bài {activeLesson.number}: {activeLesson.chineseTitle}
               </span>
               <button
                 type="button"
@@ -396,6 +398,13 @@ export function App() {
                 onTrackActivity={recordQuestActivity}
                 onLogMistake={logMistake}
                 onSaveLessonNote={saveLessonNote}
+              />
+            )}
+
+            {activeToolOverlay.kind === 'grammar' && (
+              <GrammarBasicsView
+                preferences={progress.preferences}
+                backAction={modalBackAction}
               />
             )}
 

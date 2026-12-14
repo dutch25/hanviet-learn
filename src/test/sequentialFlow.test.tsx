@@ -136,20 +136,11 @@ describe('Sequential Lesson 1–15 Flow & In-Place Workspace', () => {
       await screen.findByRole('heading', { level: 1, name: 'AI小语，你好！' }),
     ).toBeInTheDocument();
 
-    // 1. In-place media panel (SGK audio, cultural video, Google Drive SBT workbook audio, PDFs)
+    // 1. In-place streamlined audio panel (textbook PPTX clips)
     const mediaPanel = await screen.findByTestId('lesson-media-panel');
     expect(within(mediaPanel).getByTestId('media-textbook-audio')).toBeInTheDocument();
-    expect(within(mediaPanel).getByTestId('media-videos')).toBeInTheDocument();
-    expect(within(mediaPanel).getByTestId('media-workbook-audio')).toBeInTheDocument();
-    expect(within(mediaPanel).getByTestId('media-pdfs')).toBeInTheDocument();
-
-    // Missing CTIBooks video and PDFs show clean import CTAs without broken links
-    expect(
-      await within(mediaPanel).findByTestId('import-video-btn-83fa02c6-1999-439e-a4b6-c124a1d527fa'),
-    ).toBeInTheDocument();
-    expect(within(mediaPanel).getByTestId('import-pdf-btn-textbook-answers')).toBeInTheDocument();
-    expect(within(mediaPanel).getByTestId('import-pdf-btn-workbook-scripts')).toBeInTheDocument();
-    expect(within(mediaPanel).getByTestId('import-pdf-btn-workbook-answers')).toBeInTheDocument();
+    expect(within(mediaPanel).queryByTestId('media-videos')).not.toBeInTheDocument();
+    expect(within(mediaPanel).queryByTestId('media-pdfs')).not.toBeInTheDocument();
 
     // 2. Vocabulary list (13 items in Lesson 1) + Flashcard toggle
     const vocabList = screen.getByTestId('lesson-vocab-list');
@@ -194,30 +185,26 @@ describe('Sequential Lesson 1–15 Flow & In-Place Workspace', () => {
     expect(await screen.findByText('我有两个孩子')).toBeInTheDocument();
     expect(window.location.hash).toBe('#/lesson/4');
 
-    // Open Tools Drawer -> Open MaterialImporterModal
+    // Open Tools Drawer -> Open Grammar tool -> close -> Open Tập viết while preserving Lesson 4
     await user.click(screen.getByTestId('tools-drawer-btn'));
-    const drawer = await screen.findByRole('dialog', { name: /Tài liệu & Công cụ/i });
-    await user.click(within(drawer).getByTestId('open-importer-btn'));
+    const drawer = await screen.findByRole('dialog', { name: /Tiện ích học tập/i });
+    await user.click(within(drawer).getByTestId('tool-btn-grammar'));
 
-    const importerModal = await screen.findByTestId('material-importer-modal');
-    expect(importerModal).toHaveTextContent(/Đang mở cho Bài 4/i);
-
-    // Switch to CLI sync instructions tab & close modal
-    await user.click(within(importerModal).getByTestId('importer-tab-cli'));
-    expect(within(importerModal).getByText(/npm run sync:materials/i)).toBeInTheDocument();
-    await user.click(within(importerModal).getByTestId('close-importer-btn'));
+    const grammarModal = await screen.findByTestId('secondary-tool-modal');
+    expect(grammarModal).toHaveTextContent(/Bài 4:/i);
+    await user.click(within(grammarModal).getByTestId('close-tool-modal-btn'));
     await waitFor(() => {
-      expect(screen.queryByTestId('material-importer-modal')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('secondary-tool-modal')).not.toBeInTheDocument();
     });
     expect(window.location.hash).toBe('#/lesson/4');
 
     // Open Tập viết from Tools Drawer -> secondary-tool-modal opens & closing preserves Lesson 4
     await user.click(screen.getByTestId('tools-drawer-btn'));
-    const drawerAgain = await screen.findByRole('dialog', { name: /Tài liệu & Công cụ/i });
+    const drawerAgain = await screen.findByRole('dialog', { name: /Tiện ích học tập/i });
     await user.click(within(drawerAgain).getByTestId('tool-btn-writing'));
 
     const toolModal = await screen.findByTestId('secondary-tool-modal');
-    expect(toolModal).toHaveTextContent(/Đang giữ nguyên tiến độ Bài 4/i);
+    expect(toolModal).toHaveTextContent(/Bài 4:/i);
     expect(
       await within(toolModal).findByText(/Tập viết Chữ Hán trên ô Mễ Tự Cách/i),
     ).toBeInTheDocument();

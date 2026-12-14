@@ -24,7 +24,7 @@ import type { UserPreferences } from '../types/learning';
 import { checkAndApplyOtaUpdate } from '../utils/otaUpdater';
 import { isSfxEnabled, playFeedbackSound, setSfxEnabled } from '../utils/soundFeedback';
 
-export type SecondaryToolId = 'writing' | 'dictionary' | 'pinyin' | 'practice' | 'hsktest';
+export type SecondaryToolId = 'writing' | 'dictionary' | 'pinyin' | 'grammar' | 'practice' | 'hsktest';
 
 export interface MinimalShellProps {
   currentLessonNumber: number;
@@ -65,9 +65,15 @@ const SECONDARY_TOOLS: {
     icon: Volume2,
   },
   {
+    id: 'grammar',
+    label: 'Ngữ pháp cơ bản',
+    desc: 'Chủ ngữ, vị ngữ, tân ngữ, trạng ngữ, đại từ...',
+    icon: BookOpen,
+  },
+  {
     id: 'practice',
-    label: 'Ôn tập SRS & Game',
-    desc: 'Lặp lại ngắt quãng theo đường cong quên',
+    label: 'Ôn tập Flashcard & Trò chơi',
+    desc: 'Ghi nhớ từ vựng theo lịch nhắc thông minh',
     icon: Sparkles,
   },
   {
@@ -262,13 +268,13 @@ export const MinimalShell: React.FC<MinimalShellProps> = ({
               type="button"
               data-testid="tools-drawer-btn"
               onClick={() => setDrawerOpen(true)}
-              aria-label="Tài liệu & Công cụ"
+              aria-label="Tiện ích học tập"
               aria-expanded={drawerOpen}
               className="min-h-[44px] px-2 sm:px-3 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#1C1B18] dark:bg-[#F3EFE8] text-white dark:text-[#1C1B18] hover:bg-[#3A3731] dark:hover:bg-[#E5DFD5] text-[11px] sm:text-xs font-bold transition-colors cursor-pointer shrink-0"
             >
               <FolderCog className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-              <span className="sm:hidden">Tài liệu</span>
-              <span className="hidden sm:inline">Tài liệu & Công cụ</span>
+              <span className="sm:hidden">Tiện ích</span>
+              <span className="hidden sm:inline">Tiện ích học tập</span>
             </button>
           </div>
         </div>
@@ -285,7 +291,7 @@ export const MinimalShell: React.FC<MinimalShellProps> = ({
           className="fixed inset-0 z-50 flex justify-end"
           role="dialog"
           aria-modal="true"
-          aria-label="Tài liệu & Công cụ"
+          aria-label="Tiện ích học tập"
         >
           <div
             className="fixed inset-0 bg-black/45 backdrop-blur-[1px]"
@@ -295,10 +301,10 @@ export const MinimalShell: React.FC<MinimalShellProps> = ({
             <div className="px-5 py-4 border-b border-[#EAE3D5] dark:border-[#342F29] flex items-center justify-between gap-2">
               <div>
                 <h2 className="font-bold text-base text-[#1C1B18] dark:text-[#F3EFE8]">
-                  Tài liệu & Công cụ
+                  Tiện ích học tập
                 </h2>
                 <p className="text-xs text-[#6E675C] dark:text-[#A8A095]">
-                  Đồng bộ học liệu, tùy chỉnh & công cụ phụ trợ
+                  Tùy chỉnh hiển thị & công cụ luyện tập bổ trợ
                 </p>
               </div>
               <button
@@ -448,7 +454,7 @@ export const MinimalShell: React.FC<MinimalShellProps> = ({
               {/* 4. Secondary Optional Tools (Open in dismissible modal, preserving active Lesson N) */}
               <section className="space-y-2">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-[#6E675C] dark:text-[#A8A095]">
-                  Công cụ mở rộng (giữ nguyên Bài {currentLessonNumber})
+                  Công cụ mở rộng
                 </div>
                 <div className="space-y-1.5">
                   {SECONDARY_TOOLS.map((tool) => {

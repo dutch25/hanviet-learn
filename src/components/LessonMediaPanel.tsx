@@ -1,14 +1,8 @@
-import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useState } from 'react';
 import {
   ChevronDown,
   ChevronUp,
-  Download,
-  ExternalLink,
-  FileText,
-  FileUp,
-  Film,
   Headphones,
-  Lock,
   Play,
   Square,
   Volume2,
@@ -29,6 +23,7 @@ export interface LessonMediaPanelProps {
   speechRate: number;
   importRevision: number;
   onOpenImporter: (presetFilter?: string) => void;
+  scope?: 'textbook' | 'workbook' | 'all';
 }
 
 function formatDuration(seconds?: number): string {
@@ -36,13 +31,6 @@ function formatDuration(seconds?: number): string {
   const mins = Math.floor(seconds / 60);
   const secs = Math.floor(seconds % 60);
   return `${mins}:${secs.toString().padStart(2, '0')}`;
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  const kb = bytes / 1024;
-  if (kb < 1024) return `${kb.toFixed(0)} KB`;
-  return `${(kb / 1024).toFixed(2)} MB`;
 }
 
 function AvailabilityBadge({
@@ -72,7 +60,7 @@ export const LessonMediaPanel: React.FC<LessonMediaPanelProps> = ({
   lessonMaterials,
   speechRate,
   importRevision,
-  onOpenImporter,
+  scope = 'all',
 }) => {
   const [resolvedMap, setResolvedMap] = useState<Record<string, ResolvedMediaSource>>({});
   const [speakingState, setSpeakingState] = useState<{ lessonNumber: number; trackId: string } | null>(null);
@@ -198,16 +186,7 @@ export const LessonMediaPanel: React.FC<LessonMediaPanelProps> = ({
                 className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#2B5EB8]/10 dark:bg-[#60A5FA]/15 text-[#2B5EB8] dark:text-[#93C5FD] border border-[#2B5EB8]/25 dark:border-[#60A5FA]/30 hover:bg-[#2B5EB8]/15 cursor-pointer"
               >
                 <Play className="w-3.5 h-3.5" />
-                <span>{isDriveOpen ? 'Ẩn trình phát Google Drive' : 'Phát qua Google Drive'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onOpenImporter('audio')}
-                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-[#1C1A17] text-[#1C1B18] dark:text-[#F3EFE8] border border-[#EAE3D5] dark:border-[#342F29] hover:border-[#C9372C]/50 cursor-pointer"
-              >
-                <FileUp className="w-3.5 h-3.5" />
-                <span>Nhập file / Đồng bộ</span>
+                <span>{isDriveOpen ? 'Ẩn trình phát Google Drive' : 'Phát bài nghe'}</span>
               </button>
 
               {track.fallbackText && (
@@ -240,29 +219,12 @@ export const LessonMediaPanel: React.FC<LessonMediaPanelProps> = ({
               className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold bg-[#FDF2F0] dark:bg-[#2A1C1A] text-[#C9372C] dark:text-[#FCA5A5] border border-[#F2C9C4] dark:border-[#5C2B27] hover:bg-[#FCE6E2] cursor-pointer"
             >
               {isSpeakingThis ? <Square className="w-3.5 h-3.5" /> : <Volume2 className="w-4 h-4" />}
-              <span>{isSpeakingThis ? 'Dừng giọng đọc AI' : 'Phát giọng đọc AI tích hợp'}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onOpenImporter('audio')}
-              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-[#1C1A17] text-[#1C1B18] dark:text-[#F3EFE8] border border-[#EAE3D5] dark:border-[#342F29] hover:border-[#C9372C]/50 cursor-pointer"
-            >
-              <FileUp className="w-3.5 h-3.5" />
-              <span>Nhập file / Đồng bộ</span>
+              <span>{isSpeakingThis ? 'Dừng đọc' : 'Nghe đọc mẫu'}</span>
             </button>
           </div>
         ) : (
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#5C574F] dark:text-[#A8A095]">
-            <span>Chưa có tệp âm thanh cục bộ.</span>
-            <button
-              type="button"
-              onClick={() => onOpenImporter('audio')}
-              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-[#1C1A17] text-[#1C1B18] dark:text-[#F3EFE8] border border-[#EAE3D5] dark:border-[#342F29] hover:border-[#C9372C]/50 cursor-pointer"
-            >
-              <FileUp className="w-3.5 h-3.5" />
-              <span>Nhập file / Đồng bộ</span>
-            </button>
+          <div className="text-xs text-[#5C574F] dark:text-[#A8A095]">
+            Đang sẵn sàng phát bài nghe tiếp theo.
           </div>
         )}
       </div>
@@ -270,323 +232,71 @@ export const LessonMediaPanel: React.FC<LessonMediaPanelProps> = ({
   };
 
   return (
-    <div data-testid="lesson-media-panel" className="space-y-5">
-      {/* 1. Textbook Audio (SGK + PPTX) */}
-      <section
-        data-testid="media-textbook-audio"
-        className="rounded-2xl border border-[#EAE3D5] dark:border-[#342F29] bg-white dark:bg-[#1C1A17] p-4 sm:p-5 space-y-3.5 shadow-xs"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-[#C9372C]/10 dark:bg-[#F87171]/15 text-[#C9372C] dark:text-[#FCA5A5]">
-              <Headphones className="w-4.5 h-4.5" />
-            </span>
-            <div>
-              <h3 className="text-sm sm:text-base font-bold text-[#1C1B18] dark:text-[#F3EFE8]">
-                Audio Giáo trình (SGK Bài {lessonMaterials.lessonNumber})
-              </h3>
-              <p className="text-xs text-[#5C574F] dark:text-[#A8A095]">
-                {lessonMaterials.textbookAudio.length} track SGK · {lessonMaterials.pptxAudio.length} clip nhúng PPTX
-              </p>
+    <div data-testid="lesson-media-panel" className="space-y-4">
+      {/* Textbook PPTX Audio Clips */}
+      {(scope === 'all' || scope === 'textbook') && lessonMaterials.pptxAudio.length > 0 && (
+        <section
+          data-testid="media-textbook-audio"
+          className="rounded-2xl border border-[#EAE3D5] dark:border-[#342F29] bg-[#FAF6EE]/80 dark:bg-[#211E1A] p-4 space-y-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-[#C9372C]/10 dark:bg-[#F87171]/15 text-[#C9372C] dark:text-[#FCA5A5]">
+                <Headphones className="w-4 h-4" />
+              </span>
+              <div>
+                <h3 className="text-sm font-bold text-[#1C1B18] dark:text-[#F3EFE8]">
+                  File nghe Bài {lessonMaterials.lessonNumber}
+                </h3>
+                <p className="text-xs text-[#5C574F] dark:text-[#A8A095]">
+                  {lessonMaterials.pptxAudio.length} đoạn nghe trích từ bài giảng
+                </p>
+              </div>
             </div>
-          </div>
 
-          <button
-            type="button"
-            onClick={() => onOpenImporter('audio')}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#FBF9F5] dark:bg-[#25221E] text-[#1C1B18] dark:text-[#F3EFE8] border border-[#EAE3D5] dark:border-[#342F29] hover:border-[#C9372C]/50 cursor-pointer"
-          >
-            <FileUp className="w-3.5 h-3.5" />
-            <span>Nhập file / Đồng bộ</span>
-          </button>
-        </div>
-
-        <div className="space-y-2.5">
-          {lessonMaterials.textbookAudio.map((track) => renderAudioTrack(track))}
-        </div>
-
-        {lessonMaterials.pptxAudio.length > 0 && (
-          <div className="pt-1">
             <button
               type="button"
               onClick={() => setShowPptxClips((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold text-[#5C574F] dark:text-[#A8A095] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8] hover:bg-[#F4EFE6] dark:hover:bg-[#25221E] cursor-pointer"
+              className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-[#1C1A17] border border-[#E5DDD0] dark:border-[#342F29] text-[#5C574F] dark:text-[#A8A095] hover:text-[#1C1B18] dark:hover:text-[#F3EFE8] cursor-pointer"
             >
               {showPptxClips ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-              <span>
-                {showPptxClips
-                  ? 'Ẩn danh sách clip audio trích từ PPTX'
-                  : `Xem tất cả ${lessonMaterials.pptxAudio.length} clip audio trích từ PPTX`}
-              </span>
+              <span>{showPptxClips ? 'Thu gọn' : 'Mở danh sách nghe'}</span>
             </button>
-
-            {showPptxClips && (
-              <div className="mt-2.5 space-y-2.5">
-                {lessonMaterials.pptxAudio.map((clip) => renderAudioTrack(clip))}
-              </div>
-            )}
           </div>
-        )}
-      </section>
 
-      {/* 2. Cultural Video (CTIBooks) */}
-      {lessonMaterials.videos.length > 0 && (
-        <section
-          data-testid="media-videos"
-          className="rounded-2xl border border-[#EAE3D5] dark:border-[#342F29] bg-white dark:bg-[#1C1A17] p-4 sm:p-5 space-y-3.5 shadow-xs"
-        >
-          <div className="flex items-center gap-2.5">
-            <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-[#2B5EB8]/10 dark:bg-[#60A5FA]/15 text-[#2B5EB8] dark:text-[#93C5FD]">
-              <Film className="w-4.5 h-4.5" />
-            </span>
-            <div>
-              <h3 className="text-sm sm:text-base font-bold text-[#1C1B18] dark:text-[#F3EFE8]">
-                Video văn hóa & ngữ âm (CTIBooks)
-              </h3>
-              <p className="text-xs text-[#5C574F] dark:text-[#A8A095]">
-                Video minh họa đi kèm Bài {lessonMaterials.lessonNumber}
-              </p>
+          {showPptxClips && (
+            <div className="space-y-2">
+              {lessonMaterials.pptxAudio.map((clip) => renderAudioTrack(clip))}
             </div>
-          </div>
-
-          <div className="space-y-3">
-            {lessonMaterials.videos.map((video) => {
-              const key = getMediaAssetKey(video);
-              const resolved = resolvedMap[key];
-              const hasPlayableVideo =
-                resolved &&
-                (resolved.availability === 'local' || resolved.availability === 'imported') &&
-                Boolean(resolved.url);
-              const bookUrl = `https://giaotrinhnewhsk.vn/me/books/${video.ctibooksBookId}`;
-
-              return (
-                <div
-                  key={video.id}
-                  data-testid={`video-asset-${video.id}`}
-                  className="rounded-xl border border-[#EAE3D5] dark:border-[#342F29] bg-[#FBF9F5] dark:bg-[#141210] p-4 space-y-3"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <p className="text-sm font-bold text-[#1C1B18] dark:text-[#F3EFE8]">
-                        {video.title}
-                      </p>
-                      <p className="text-xs text-[#5C574F] dark:text-[#A8A095]">
-                        Thời lượng: {formatDuration(video.durationSec)}
-                      </p>
-                    </div>
-                    <AvailabilityBadge
-                      availability={resolved?.availability}
-                      label={resolved?.statusLabel}
-                    />
-                  </div>
-
-                  {hasPlayableVideo && resolved?.url ? (
-                    <video
-                      controls
-                      src={resolved.url}
-                      preload="metadata"
-                      className="w-full rounded-xl bg-black max-h-[380px]"
-                      aria-label={video.title}
-                    />
-                  ) : (
-                    <div className="rounded-xl border border-dashed border-[#EAE3D5] dark:border-[#342F29] bg-white dark:bg-[#1C1A17] p-4 space-y-3">
-                      <div className="flex items-start gap-2.5 text-xs text-[#5C574F] dark:text-[#A8A095]">
-                        <Lock className="w-4 h-4 shrink-0 mt-0.5 text-[#C4871D] dark:text-[#FBBF24]" />
-                        <p>
-                          Video này thuộc học liệu có đăng nhập trên <strong className="text-[#1C1B18] dark:text-[#F3EFE8]">giaotrinhnewhsk.vn</strong>. Nhập file MP4 đã tải hoặc đồng bộ qua CLI để phát trực tiếp ngoại tuyến.
-                        </p>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          data-testid={`import-video-btn-${video.id}`}
-                          onClick={() => onOpenImporter('video')}
-                          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold bg-[#C9372C] dark:bg-[#DC4B40] text-white hover:bg-[#A62920] cursor-pointer"
-                        >
-                          <FileUp className="w-4 h-4" />
-                          <span>Nhập video MP4</span>
-                        </button>
-
-                        <a
-                          href={bookUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#F4EFE6] dark:bg-[#25221E] text-[#1C1B18] dark:text-[#F3EFE8] border border-[#EAE3D5] dark:border-[#342F29] hover:border-[#C9372C]/50"
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" />
-                          <span>Mở trên CTIBooks</span>
-                        </a>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+          )}
         </section>
       )}
 
-      {/* 3. Workbook Audio (Google Drive SBT) */}
-      <section
-        data-testid="media-workbook-audio"
-        className="rounded-2xl border border-[#EAE3D5] dark:border-[#342F29] bg-white dark:bg-[#1C1A17] p-4 sm:p-5 space-y-3.5 shadow-xs"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      {/* Workbook Audio (Google Drive SBT) */}
+      {(scope === 'all' || scope === 'workbook') && lessonMaterials.workbookAudio.length > 0 && (
+        <section
+          data-testid="media-workbook-audio"
+          className="rounded-2xl border border-[#EAE3D5] dark:border-[#342F29] bg-white dark:bg-[#1C1A17] p-4 sm:p-5 space-y-3 shadow-xs"
+        >
           <div className="flex items-center gap-2.5">
             <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-[#1D7A67]/12 dark:bg-[#34D399]/15 text-[#1D7A67] dark:text-[#6EE7B7]">
               <Headphones className="w-4.5 h-4.5" />
             </span>
             <div>
               <h3 className="text-sm sm:text-base font-bold text-[#1C1B18] dark:text-[#F3EFE8]">
-                Audio Sổ tay bài tập (VBT / SBT Drive)
+                Bài nghe Sách Bài Tập (Bài {lessonMaterials.lessonNumber})
               </h3>
               <p className="text-xs text-[#5C574F] dark:text-[#A8A095]">
-                {lessonMaterials.workbookAudio.length} file nghe luyện phát âm & bài tập Bài {lessonMaterials.lessonNumber}
+                {lessonMaterials.workbookAudio.length} file nghe luyện tập
               </p>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => onOpenImporter('audio')}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#FBF9F5] dark:bg-[#25221E] text-[#1C1B18] dark:text-[#F3EFE8] border border-[#EAE3D5] dark:border-[#342F29] hover:border-[#1D7A67]/50 cursor-pointer"
-          >
-            <FileUp className="w-3.5 h-3.5" />
-            <span>Nhập file / Đồng bộ</span>
-          </button>
-        </div>
-
-        <div className="space-y-2.5">
-          {lessonMaterials.workbookAudio.map((track) => renderAudioTrack(track))}
-        </div>
-      </section>
-
-      {/* 4. PDF Resources (Textbook & Workbook Scripts / Answer Keys) */}
-      <section
-        data-testid="media-pdfs"
-        className="rounded-2xl border border-[#EAE3D5] dark:border-[#342F29] bg-white dark:bg-[#1C1A17] p-4 sm:p-5 space-y-3.5 shadow-xs"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-[#C4871D]/12 dark:bg-[#FBBF24]/15 text-[#A06A0E] dark:text-[#FCD34D]">
-              <FileText className="w-4.5 h-4.5" />
-            </span>
-            <div>
-              <h3 className="text-sm sm:text-base font-bold text-[#1C1B18] dark:text-[#F3EFE8]">
-                Tài liệu PDF (Đáp án & Nội dung bài nghe)
-              </h3>
-              <p className="text-xs text-[#5C574F] dark:text-[#A8A095]">
-                Đáp án SGK, nội dung bài nghe VBT và đáp án VBT chính thức
-              </p>
-            </div>
+          <div className="space-y-2.5">
+            {lessonMaterials.workbookAudio.map((track) => renderAudioTrack(track))}
           </div>
-
-          <button
-            type="button"
-            onClick={() => onOpenImporter('pdf')}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#FBF9F5] dark:bg-[#25221E] text-[#1C1B18] dark:text-[#F3EFE8] border border-[#EAE3D5] dark:border-[#342F29] hover:border-[#C9372C]/50 cursor-pointer"
-          >
-            <FileUp className="w-3.5 h-3.5" />
-            <span>Nhập PDF</span>
-          </button>
-        </div>
-
-        <div className="space-y-3">
-          {lessonMaterials.pdfs.map((pdf) => {
-            const key = getMediaAssetKey(pdf);
-            const resolved = resolvedMap[key];
-            const isPdfReady =
-              resolved &&
-              (resolved.availability === 'local' || resolved.availability === 'imported') &&
-              Boolean(resolved.url);
-
-            return (
-              <div
-                key={pdf.id}
-                data-testid={`pdf-asset-${pdf.scope}`}
-                className="rounded-xl border border-[#EAE3D5] dark:border-[#342F29] bg-[#FBF9F5] dark:bg-[#141210] p-4 space-y-3"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <p className="text-sm font-bold text-[#1C1B18] dark:text-[#F3EFE8]">
-                      {pdf.title}
-                    </p>
-                    <p className="text-xs text-[#5C574F] dark:text-[#A8A095]">
-                      Dung lượng gốc: {formatBytes(pdf.sizeBytes)}
-                    </p>
-                  </div>
-                  <AvailabilityBadge
-                    availability={resolved?.availability}
-                    label={resolved?.statusLabel}
-                  />
-                </div>
-
-                {isPdfReady && resolved?.url ? (
-                  <div className="space-y-2.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <a
-                        href={resolved.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-[#1C1A17] text-[#1C1B18] dark:text-[#F3EFE8] border border-[#EAE3D5] dark:border-[#342F29] hover:border-[#C9372C]/50"
-                      >
-                        <ExternalLink className="w-3.5 h-3.5" />
-                        <span>Mở tab mới</span>
-                      </a>
-                      <a
-                        href={resolved.url}
-                        download={pdf.fileName}
-                        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#1D7A67]/12 dark:bg-[#34D399]/15 text-[#1D7A67] dark:text-[#6EE7B7] border border-[#1D7A67]/25 dark:border-[#34D399]/30"
-                      >
-                        <Download className="w-3.5 h-3.5" />
-                        <span>Tải PDF</span>
-                      </a>
-                    </div>
-
-                    <iframe
-                      src={resolved.url}
-                      title={pdf.title}
-                      className="w-full h-[460px] rounded-xl border border-[#EAE3D5] dark:border-[#342F29] bg-white"
-                    />
-                  </div>
-                ) : (
-                  <div className="rounded-xl border border-dashed border-[#EAE3D5] dark:border-[#342F29] bg-white dark:bg-[#1C1A17] p-3.5 space-y-2.5">
-                    <div className="flex items-start gap-2 text-xs text-[#5C574F] dark:text-[#A8A095]">
-                      <Lock className="w-4 h-4 shrink-0 mt-0.5 text-[#C4871D] dark:text-[#FBBF24]" />
-                      <span>
-                        Chưa có tệp PDF này trong máy. Tải về từ CTIBooks rồi nhấn &ldquo;Nhập PDF&rdquo; để đọc trực tiếp tại đây.
-                      </span>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        data-testid={`import-pdf-btn-${pdf.scope}`}
-                        onClick={() => onOpenImporter('pdf')}
-                        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold bg-[#C9372C] dark:bg-[#DC4B40] text-white hover:bg-[#A62920] cursor-pointer"
-                      >
-                        <FileUp className="w-4 h-4" />
-                        <span>Nhập PDF</span>
-                      </button>
-
-                      <a
-                        href={pdf.sourceUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#F4EFE6] dark:bg-[#25221E] text-[#1C1B18] dark:text-[#F3EFE8] border border-[#EAE3D5] dark:border-[#342F29] hover:border-[#C9372C]/50"
-                      >
-                        <ExternalLink className="w-3.5 h-3.5" />
-                        <span>Mở link CTIBooks</span>
-                      </a>
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </section>
+        </section>
+      )}
     </div>
   );
 };

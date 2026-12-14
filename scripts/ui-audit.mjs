@@ -319,20 +319,22 @@ async function auditViewport(browser, baseUrl, viewport, failures, screenshotDir
     await page.getByTestId('lesson-step-1').click();
     await page.waitForSelector('h1:has-text("AI小语，你好！")');
 
-    // 3. Inline LessonMediaPanel (<audio> + PDF cards)
+    // 3. Inline LessonMediaPanel (<audio> clips)
     const mediaPanel = page.getByTestId('lesson-media-panel');
     await mediaPanel.scrollIntoViewIfNeeded();
     await page.waitForTimeout(300);
 
+    const openAudioBtn = mediaPanel.getByRole('button', { name: /Mở danh sách nghe/i });
+    if (await openAudioBtn.isVisible().catch(() => false)) {
+      await openAudioBtn.click();
+      await page.waitForTimeout(250);
+    }
+
     const mediaCounts = await page.evaluate(() => ({
       audioEls: document.querySelectorAll('[data-testid="lesson-media-panel"] audio').length,
-      pdfCards: document.querySelectorAll('[data-testid^="pdf-asset-"]').length,
     }));
     if (mediaCounts.audioEls === 0) {
       failures.push(`[${viewport.name}] [LessonMediaPanel] Expected >= 1 local <audio> element on Lesson 1, found 0.`);
-    }
-    if (mediaCounts.pdfCards !== 3) {
-      failures.push(`[${viewport.name}] [LessonMediaPanel] Expected 3 PDF cards, found ${mediaCounts.pdfCards}.`);
     }
     await checkLayoutInvariants(page, viewport, 'LessonMediaPanel', failures);
 
@@ -366,9 +368,9 @@ async function auditViewport(browser, baseUrl, viewport, failures, screenshotDir
     await lookupDialog.getByRole('button', { name: 'Đóng tra cứu nhanh' }).click();
     await lookupDialog.waitFor({ state: 'hidden' });
 
-    // 7. Tools Drawer + Secondary Tool Modal + MaterialImporterModal
+    // 7. Tools Drawer + Secondary Tool Modals (Grammar & Writing)
     await page.getByTestId('tools-drawer-btn').click();
-    const drawer = page.getByRole('dialog', { name: 'Tài liệu & Công cụ' });
+    const drawer = page.getByRole('dialog', { name: 'Tiện ích học tập' });
     await drawer.waitFor({ state: 'visible' });
     await checkLayoutInvariants(page, viewport, 'ToolsDrawer', failures);
 
@@ -376,21 +378,14 @@ async function auditViewport(browser, baseUrl, viewport, failures, screenshotDir
       await saveScreenshot(page, screenshotDir, 'desktop-1280-tools-drawer.png', savedScreenshots);
     }
 
-    // Open Importer Modal from Tools Drawer
-    await drawer.getByTestId('open-importer-btn').click();
+    // Open Grammar Basics Modal from Tools Drawer
+    await drawer.getByTestId('tool-btn-grammar').click();
     await drawer.waitFor({ state: 'hidden' });
-    const importerModal = page.getByTestId('material-importer-modal');
-    await importerModal.waitFor({ state: 'visible' });
-    await checkLayoutInvariants(page, viewport, 'MaterialImporterModal', failures);
-
-    if (viewport.name === 'desktop-1280') {
-      await saveScreenshot(page, screenshotDir, 'desktop-1280-importer-modal.png', savedScreenshots);
-    }
-
-    await importerModal.getByTestId('importer-tab-cli').click();
-    await checkLayoutInvariants(page, viewport, 'MaterialImporterCLI', failures);
-    await importerModal.getByTestId('close-importer-btn').click();
-    await importerModal.waitFor({ state: 'hidden' });
+    const grammarModal = page.getByTestId('secondary-tool-modal');
+    await grammarModal.waitFor({ state: 'visible' });
+    await checkLayoutInvariants(page, viewport, 'GrammarToolModal', failures);
+    await grammarModal.getByTestId('close-tool-modal-btn').click();
+    await grammarModal.waitFor({ state: 'hidden' });
 
     // Open Secondary Tool (Tập viết) from Tools Drawer -> close preserves Lesson 1
     await page.getByTestId('tools-drawer-btn').click();

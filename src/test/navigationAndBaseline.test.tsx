@@ -111,7 +111,7 @@ describe('Baseline & R1 UX/UI Navigation & Regression', () => {
     expect(await screen.findByText('我是中国人')).toBeInTheDocument();
 
     await user.click(screen.getByTestId('tools-drawer-btn'));
-    const drawer = await screen.findByRole('dialog', { name: /Tài liệu & Công cụ/i });
+    const drawer = await screen.findByRole('dialog', { name: /Tiện ích học tập/i });
     await user.click(within(drawer).getByTestId('tool-btn-dictionary'));
 
     const dictModal = await screen.findByTestId('secondary-tool-modal');
@@ -181,7 +181,7 @@ describe('Baseline & R1 UX/UI Navigation & Regression', () => {
 
     // Open Tools Drawer
     await user.click(screen.getByTestId('tools-drawer-btn'));
-    const drawer = await screen.findByRole('dialog', { name: /Tài liệu & Công cụ/i });
+    const drawer = await screen.findByRole('dialog', { name: /Tiện ích học tập/i });
     expect(drawer).toHaveAttribute('aria-modal', 'true');
     expect(document.body.style.overflow).toBe('hidden');
 
@@ -193,7 +193,7 @@ describe('Baseline & R1 UX/UI Navigation & Regression', () => {
     // Close drawer via Escape
     fireEvent.keyDown(window, { key: 'Escape' });
     await waitFor(() => {
-      expect(screen.queryByRole('dialog', { name: /Tài liệu & Công cụ/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog', { name: /Tiện ích học tập/i })).not.toBeInTheDocument();
     });
     expect(document.body.style.overflow).toBe('');
 
