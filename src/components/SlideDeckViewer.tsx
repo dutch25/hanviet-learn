@@ -2,8 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
-  FileUp,
-  ImageIcon,
   Layers,
   Square,
   Volume2,
@@ -61,15 +59,22 @@ function hasChineseChars(text: string): boolean {
   return /[\u4e00-\u9fff]/.test(text);
 }
 
-function isLikelyPinyin(text: string): boolean {
-  return /[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜü]/i.test(text) && !hasChineseChars(text);
+function cleanSlideLines(lines: string[]): string[] {
+  return lines
+    .map((l) => l.trim())
+    .filter((l) => {
+      if (!l) return false;
+      if (/^\d{1,3}$/.test(l)) return false; // Bỏ số trang đơn lẻ
+      if (/^(新HSK|HSK\s*教程|第\s*\d+\s*课|CTIBooks)/i.test(l) && l.length < 18) return false;
+      return true;
+    })
+    .slice(0, 8);
 }
 
 const SlideDeckViewerInner: React.FC<SlideDeckViewerProps> = ({
   lessonNumber,
   slides,
   speechRate,
-  onImportRequest,
 }) => {
   const [sectionFilter, setSectionFilter] = useState<SectionFilterKey>('all');
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -102,8 +107,9 @@ const SlideDeckViewerInner: React.FC<SlideDeckViewerProps> = ({
   }, [slides]);
 
   const filteredSlides = useMemo(() => {
-    if (sectionFilter === 'all') return slides;
-    return slides.filter((s) => s.section === sectionFilter);
+    const base = sectionFilter === 'all' ? slides : slides.filter((s) => s.section === sectionFilter);
+    const meaningful = base.filter((s) => cleanSlideLines(s.lines).length > 0 || s.imagePaths.length > 0);
+    return meaningful.length > 0 ? meaningful : base;
   }, [slides, sectionFilter]);
 
   const safeIndex = filteredSlides.length > 0 ? Math.min(currentIndex, filteredSlides.length - 1) : 0;
@@ -202,18 +208,8 @@ const SlideDeckViewerInner: React.FC<SlideDeckViewerProps> = ({
       >
         <Layers className="w-8 h-8 mx-auto mb-2 text-[#5C574F] dark:text-[#A8A095]" />
         <p className="text-sm font-semibold text-[#1C1B18] dark:text-[#F3EFE8]">
-          Chưa có dữ liệu slide cho Bài {lessonNumber}
+          Bài {lessonNumber} chưa có slide trình chiếu.
         </p>
-        {onImportRequest && (
-          <button
-            type="button"
-            onClick={onImportRequest}
-            className="mt-3 inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold bg-[#FDF2F0] dark:bg-[#2A1C1A] text-[#C9372C] dark:text-[#FCA5A5] border border-[#F2C9C4] dark:border-[#5C2B27] hover:bg-[#FCE6E2] cursor-pointer"
-          >
-            <FileUp className="w-4 h-4" />
-            <span>Nhập file PPTX</span>
-          </button>
-        )}
       </div>
     );
   }
@@ -342,81 +338,60 @@ const SlideDeckViewerInner: React.FC<SlideDeckViewerProps> = ({
             </div>
           </div>
 
-          {/* Slide Body Grid: Text lines + Illustrations */}
-          <div className={`grid gap-5 ${visibleImages.length > 0 ? 'lg:grid-cols-12' : 'grid-cols-1'}`}>
-            <div className={visibleImages.length > 0 ? 'lg:col-span-7 space-y-2.5' : 'space-y-2.5'}>
-              {currentSlide.lines.length > 0 ? (
-                <div className="rounded-xl border border-[#EAE3D5] dark:border-[#342F29] bg-[#FBF9F5] dark:bg-[#141210] p-4 space-y-2.5">
-                  {currentSlide.lines.map((line, idx) => {
-                    const isHanzi = hasChineseChars(line);
-                    const isPinyin = isLikelyPinyin(line);
-                    return (
-                      <div
-                        key={`${currentSlide.slideNumber}-line-${idx}`}
-                        className={`flex items-start justify-between gap-2 ${
-                          idx > 0 ? 'pt-2 border-t border-[#EAE3D5]/60 dark:border-[#342F29]/60' : ''
-                        }`}
-                      >
-                        <p
-                          className={
-                            isHanzi
-                              ? 'font-hanzi text-lg sm:text-xl font-medium text-[#1C1B18] dark:text-[#F3EFE8] leading-relaxed'
-                              : isPinyin
-                                ? 'text-sm sm:text-base font-semibold text-[#2B5EB8] dark:text-[#60A5FA]'
-                                : 'text-sm text-[#5C574F] dark:text-[#B8B0A4] leading-relaxed'
-                          }
-                        >
-                          {line}
-                        </p>
-                        {isHanzi && (
-                          <button
-                            type="button"
-                            onClick={() => handleSpeakSlide(line)}
-                            title={`Đọc câu: ${line}`}
-                            aria-label={`Đọc câu: ${line}`}
-                            className="inline-flex items-center justify-center shrink-0 min-w-[44px] min-h-[44px] rounded-xl text-[#C9372C] dark:text-[#FCA5A5] hover:bg-[#C9372C]/10 dark:hover:bg-[#F87171]/15 cursor-pointer transition-colors"
-                          >
-                            <Volume2 className="w-4 h-4" />
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="rounded-xl border border-dashed border-[#EAE3D5] dark:border-[#342F29] p-4 text-sm text-[#5C574F] dark:text-[#A8A095]">
-                  Slide trình chiếu trực quan (không có dòng văn bản rời).
-                </div>
-              )}
-            </div>
-
+          {/* Slide Body: 1 Khung nền thống nhất, gọn đẹp */}
+          <div className="rounded-2xl border border-[#EAE3D5] dark:border-[#342F29] bg-[#FBF9F5] dark:bg-[#141210] p-4 sm:p-5 space-y-4">
             {visibleImages.length > 0 && (
-              <div className="lg:col-span-5 space-y-3">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-[#5C574F] dark:text-[#A8A095]">
-                  <ImageIcon className="w-3.5 h-3.5" />
-                  <span>Hình minh họa trên slide ({visibleImages.length})</span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3">
-                  {visibleImages.map((imgPath, idx) => (
+              <div className="flex flex-wrap items-center justify-center gap-3 pb-2">
+                {visibleImages.slice(0, 2).map((imgPath, idx) => (
+                  <img
+                    key={imgPath}
+                    src={imgPath}
+                    alt={`${currentSlide.heading || `Slide ${currentSlide.slideNumber}`} — minh họa ${idx + 1}`}
+                    loading="lazy"
+                    onError={() =>
+                      setFailedImages((prev) => ({
+                        ...prev,
+                        [imgPath]: true,
+                      }))
+                    }
+                    className="max-h-56 w-auto max-w-full object-contain rounded-xl border border-[#EAE3D5] dark:border-[#342F29] bg-white dark:bg-[#1C1A17] p-1.5"
+                  />
+                ))}
+              </div>
+            )}
+
+            {cleanSlideLines(currentSlide.lines).length > 0 && (
+              <div className="space-y-2">
+                {cleanSlideLines(currentSlide.lines).map((line, idx) => {
+                  const isHanzi = hasChineseChars(line);
+                  return (
                     <div
-                      key={imgPath}
-                      className="rounded-xl border border-[#EAE3D5] dark:border-[#342F29] bg-[#FCFBF8] dark:bg-[#141210] p-2 flex items-center justify-center overflow-hidden"
+                      key={`${currentSlide.slideNumber}-line-${idx}`}
+                      className="flex items-center justify-between gap-2"
                     >
-                      <img
-                        src={imgPath}
-                        alt={`${currentSlide.heading || `Slide ${currentSlide.slideNumber}`} — minh họa ${idx + 1}`}
-                        loading="lazy"
-                        onError={() =>
-                          setFailedImages((prev) => ({
-                            ...prev,
-                            [imgPath]: true,
-                          }))
+                      <p
+                        className={
+                          isHanzi
+                            ? 'font-hanzi text-lg sm:text-xl font-semibold text-[#1C1B18] dark:text-[#F3EFE8] leading-snug'
+                            : 'text-sm text-[#5C574F] dark:text-[#B8B0A4] leading-relaxed'
                         }
-                        className="max-h-56 w-auto max-w-full object-contain rounded-lg"
-                      />
+                      >
+                        {line}
+                      </p>
+                      {isHanzi && (
+                        <button
+                          type="button"
+                          onClick={() => handleSpeakSlide(line)}
+                          title={`Đọc câu: ${line}`}
+                          aria-label={`Đọc câu: ${line}`}
+                          className="inline-flex items-center justify-center shrink-0 min-w-[44px] min-h-[44px] rounded-xl text-[#C9372C] dark:text-[#FCA5A5] hover:bg-[#C9372C]/10 dark:hover:bg-[#F87171]/15 cursor-pointer transition-colors"
+                        >
+                          <Volume2 className="w-4 h-4" />
+                        </button>
+                      )}
                     </div>
-                  ))}
-                </div>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -442,18 +417,7 @@ const SlideDeckViewerInner: React.FC<SlideDeckViewerProps> = ({
                     className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#FDF2F0] dark:bg-[#2A1C1A] text-[#C9372C] dark:text-[#FCA5A5] border border-[#F2C9C4] dark:border-[#5C2B27] hover:bg-[#FCE6E2] cursor-pointer"
                   >
                     {isSpeaking ? <Square className="w-3.5 h-3.5" /> : <Volume2 className="w-4 h-4" />}
-                    <span>{isSpeaking ? 'Dừng đọc AI' : 'Đọc tiếng Trung (AI)'}</span>
-                  </button>
-                )}
-
-                {onImportRequest && currentSlide.audioPaths.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={onImportRequest}
-                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-[#1C1A17] text-[#1C1B18] dark:text-[#F3EFE8] border border-[#EAE3D5] dark:border-[#342F29] hover:border-[#C9372C]/50 cursor-pointer"
-                  >
-                    <FileUp className="w-3.5 h-3.5" />
-                    <span>Nhập / Đồng bộ</span>
+                    <span>{isSpeaking ? 'Dừng đọc' : 'Nghe cả slide'}</span>
                   </button>
                 )}
               </div>
