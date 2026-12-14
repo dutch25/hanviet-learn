@@ -34,6 +34,7 @@ import { playFeedbackSound } from '../utils/soundFeedback';
 import { extractUniqueHanzi, speakChinese, stopSpeaking } from '../utils/speech';
 import { getVietnameseReading } from '../utils/vietnameseReading';
 import { segmentSentenceTokens } from '../utils/wordLookup';
+import { ClickableHanziText } from './ClickableHanziText';
 import { InlineWordCard } from './InlineWordCard';
 import { LessonMediaPanel } from './LessonMediaPanel';
 import { SlideDeckViewer } from './SlideDeckViewer';
@@ -250,6 +251,7 @@ export const SequentialLessonWorkspace: React.FC<SequentialLessonWorkspaceProps>
   const [vocabMode, setVocabMode] = useState<ReadingViewMode>(progress.preferences.readingViewMode);
   const [playingDialogueIdx, setPlayingDialogueIdx] = useState<number | null>(null);
   const [lookupTarget, setLookupTarget] = useState<{ lineIdx: number; text: string } | null>(null);
+  const [grammarLookupText, setGrammarLookupText] = useState<string | null>(null);
   const dialogueStopRef = useRef(false);
   const dialogueTimerRef = useRef<number | null>(null);
 
@@ -655,6 +657,7 @@ export const SequentialLessonWorkspace: React.FC<SequentialLessonWorkspaceProps>
                           speechRate={progress.preferences.speechRate}
                           onClose={() => setLookupTarget(null)}
                           onOpenWritingChar={onOpenWritingChar}
+                          onSelectToken={(tok) => setLookupTarget({ lineIdx: idx, text: tok })}
                         />
                       )}
                       {progress.preferences.showPinyin && (
@@ -887,9 +890,16 @@ export const SequentialLessonWorkspace: React.FC<SequentialLessonWorkspaceProps>
                         className="p-2.5 rounded-xl bg-white dark:bg-[#1C1A17] border border-[#EAE3D5] dark:border-[#342F29] flex items-start justify-between gap-2"
                       >
                         <div className="min-w-0 text-xs space-y-0.5">
-                          <p className="font-hanzi text-sm font-bold text-[#1C1B18] dark:text-[#F3EFE8]">
-                            {ex.hanzi}
-                          </p>
+                          <div className="font-hanzi text-sm font-bold text-[#1C1B18] dark:text-[#F3EFE8]">
+                            <ClickableHanziText
+                              text={ex.hanzi}
+                              activeToken={grammarLookupText}
+                              speechRate={progress.preferences.speechRate}
+                              onSelectToken={(tok) =>
+                                setGrammarLookupText((prev) => (prev === tok ? null : tok))
+                              }
+                            />
+                          </div>
                           {progress.preferences.showPinyin && (
                             <p className="font-mono text-[#6E675C] dark:text-[#A8A095]">{ex.pinyin}</p>
                           )}
@@ -902,6 +912,15 @@ export const SequentialLessonWorkspace: React.FC<SequentialLessonWorkspaceProps>
                 </div>
               ))}
             </div>
+            {grammarLookupText && (
+              <InlineWordCard
+                tokenText={grammarLookupText}
+                speechRate={progress.preferences.speechRate}
+                onClose={() => setGrammarLookupText(null)}
+                onOpenWritingChar={onOpenWritingChar}
+                onSelectToken={(tok) => setGrammarLookupText(tok)}
+              />
+            )}
           </div>
 
           {/* Personal Lesson Notes */}

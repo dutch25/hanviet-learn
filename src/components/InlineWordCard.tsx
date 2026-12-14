@@ -1,6 +1,7 @@
 import React from 'react';
 import { PenTool, Sparkles, X } from 'lucide-react';
 import { lookupVocabOrRelated } from '../utils/wordLookup';
+import { ClickableHanziText } from './ClickableHanziText';
 import { SpeakButton } from './ToneText';
 
 interface InlineWordCardProps {
@@ -8,6 +9,7 @@ interface InlineWordCardProps {
   speechRate: number;
   onClose: () => void;
   onOpenWritingChar?: (char: string) => void;
+  onSelectToken?: (tokenText: string) => void;
 }
 
 export const InlineWordCard: React.FC<InlineWordCardProps> = ({
@@ -15,6 +17,7 @@ export const InlineWordCard: React.FC<InlineWordCardProps> = ({
   speechRate,
   onClose,
   onOpenWritingChar,
+  onSelectToken,
 }) => {
   const { exact, related } = lookupVocabOrRelated(tokenText);
   const firstChar = Array.from(tokenText)[0] ?? tokenText;
@@ -84,7 +87,16 @@ export const InlineWordCard: React.FC<InlineWordCardProps> = ({
               <span>Ví dụ ứng dụng</span>
             </div>
             <div className="font-hanzi text-sm font-bold text-[#1C1B18] dark:text-[#F3EFE8]">
-              {exact.example.hanzi}
+              {onSelectToken ? (
+                <ClickableHanziText
+                  text={exact.example.hanzi}
+                  activeToken={tokenText}
+                  speechRate={speechRate}
+                  onSelectToken={onSelectToken}
+                />
+              ) : (
+                exact.example.hanzi
+              )}
             </div>
             <div className="text-xs font-mono text-[#5C574F] dark:text-[#A8A095]">
               {exact.example.pinyin}
@@ -105,7 +117,18 @@ export const InlineWordCard: React.FC<InlineWordCardProps> = ({
           {related.map((r) => (
             <span
               key={r.id}
-              className="px-2 py-0.5 rounded-lg bg-[#F4EFE6] dark:bg-[#26221D] text-xs text-[#1C1B18] dark:text-[#F3EFE8]"
+              role={onSelectToken ? 'button' : undefined}
+              tabIndex={onSelectToken ? 0 : undefined}
+              onClick={() => onSelectToken?.(r.hanzi)}
+              onKeyDown={(e) => {
+                if (onSelectToken && (e.key === 'Enter' || e.key === ' ')) {
+                  e.preventDefault();
+                  onSelectToken(r.hanzi);
+                }
+              }}
+              className={`px-2 py-0.5 rounded-lg bg-[#F4EFE6] dark:bg-[#26221D] text-xs text-[#1C1B18] dark:text-[#F3EFE8] ${
+                onSelectToken ? 'hover:bg-[#C9372C]/15 cursor-pointer transition-colors' : ''
+              }`}
             >
               <strong className="font-hanzi">{r.hanzi}</strong>{' '}
               <span className="text-[#6E675C] dark:text-[#A8A095]">({r.meaning})</span>

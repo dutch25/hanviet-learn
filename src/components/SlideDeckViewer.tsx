@@ -434,6 +434,7 @@ const SlideDeckViewerInner: React.FC<SlideDeckViewerProps> = ({
                 tokenText={slideLookupText}
                 speechRate={speechRate}
                 onClose={() => setSlideLookupText(null)}
+                onSelectToken={(tok) => setSlideLookupText(tok)}
               />
             )}
           </div>
@@ -512,13 +513,6 @@ const SlideDeckViewerInner: React.FC<SlideDeckViewerProps> = ({
                   );
                 })}
               </div>
-            )}
-            {slideLookupText && (
-              <InlineWordCard
-                tokenText={slideLookupText}
-                speechRate={speechRate}
-                onClose={() => setSlideLookupText(null)}
-              />
             )}
           </div>
 
