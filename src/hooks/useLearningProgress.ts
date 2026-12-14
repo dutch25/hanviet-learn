@@ -165,6 +165,7 @@ function createDefaultProgress(now: Date = new Date()): LearningProgress {
     mistakes: [],
     practicedHanzi: [],
     srs: {},
+    lessonNotes: {},
     preferences: { ...DEFAULT_PREFERENCES },
   };
 }
@@ -284,6 +285,38 @@ function sanitizeSrsRecord(raw: unknown, applyLegacyRemap: boolean): Record<stri
   return out;
 }
 
+function sanitizeLessonNotes(raw: unknown, applyLegacyRemap: boolean): Record<string, string> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out: Record<string, string> = {};
+  const source = raw as Record<string, unknown>;
+
+  for (const [key, value] of Object.entries(source)) {
+    if (
+      typeof key !== 'string' ||
+      !key.trim() ||
+      key === '__proto__' ||
+      key === 'constructor' ||
+      key === 'prototype' ||
+      typeof value !== 'string' ||
+      !value.trim()
+    ) {
+      continue;
+    }
+    const mappedKey = applyLegacyRemap ? (LEGACY_LESSON_REMAP[key] ?? key) : key;
+    if (
+      applyLegacyRemap &&
+      mappedKey !== key &&
+      typeof source[mappedKey] === 'string' &&
+      (source[mappedKey] as string).trim()
+    ) {
+      continue;
+    }
+    out[mappedKey] = value;
+  }
+
+  return out;
+}
+
 function diffDateKeys(fromKey: string, toKey: string): number | null {
   const fromSerial = getDateSerial(fromKey);
   const toSerial = getDateSerial(toKey);
@@ -383,6 +416,7 @@ function normalizeLoadedProgress(
     : rawSavedVocab;
 
   const srs = sanitizeSrsRecord(parsed.srs, needsMigration);
+  const lessonNotes = sanitizeLessonNotes(parsed.lessonNotes, needsMigration);
 
   const hskBestScores: Partial<Record<HskLevel, number>> = {};
   if (parsed.hskBestScores && typeof parsed.hskBestScores === 'object') {
@@ -446,6 +480,7 @@ function normalizeLoadedProgress(
     mistakes: sanitizeMistakes(parsed.mistakes),
     practicedHanzi: sanitizeStringArray(parsed.practicedHanzi),
     srs,
+    lessonNotes,
     preferences: {
       ...DEFAULT_PREFERENCES,
       ...rawPrefs,
@@ -910,16 +945,21 @@ export function useLearningProgress() {
   }, []);
 
   const saveLessonNote = useCallback((noteKey: string, content: string) => {
+    const cleanKey = noteKey.trim();
+    if (!cleanKey || cleanKey === '__proto__' || cleanKey === 'constructor' || cleanKey === 'prototype') {
+      return;
+    }
     setProgress((prev) => {
-      const nextNotes = { ...(prev.lessonNotes ?? {}) };
+      const synced = syncQuestPeriods(prev);
+      const nextNotes = { ...(synced.lessonNotes ?? {}) };
       const trimmed = content.trim();
       if (!trimmed) {
-        delete nextNotes[noteKey];
+        delete nextNotes[cleanKey];
       } else {
-        nextNotes[noteKey] = content;
+        nextNotes[cleanKey] = content;
       }
       return {
-        ...prev,
+        ...synced,
         lessonNotes: nextNotes,
       };
     });

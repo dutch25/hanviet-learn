@@ -79,61 +79,51 @@ describe('Baseline & R1 UX/UI Navigation & Regression', () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('offline in test'))));
   });
 
-  it('preserves BackBar context across Dashboard -> Lesson -> Writing -> BackBar and Reading -> Writing -> BackBar', async () => {
+  it('preserves active lesson context across Lesson -> Writing modal -> BackBar and Secondary Tool -> Lesson return', async () => {
     const user = userEvent.setup();
     render(<App />);
 
-    // 1. Dashboard -> Lesson 1 -> Dialogue subtab -> Writing -> BackBar
-    await user.click(screen.getByRole('button', { name: /Bắt đầu Bài 1 ngay/i }));
-    expect(await screen.findByText(/Bài 1 · HSK 1/i)).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: /2\. Hội thoại/i }));
-    await user.click(screen.getByRole('button', { name: /1\. Từ vựng/i }));
+    // 1. Direct landing on Lesson 1 -> Vocab Tập viết -> secondary-tool-modal -> BackBar returns to Lesson 1
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'AI小语，你好！' }),
+    ).toBeInTheDocument();
 
     const vocabList = await screen.findByTestId('lesson-vocab-list');
     const writingButtons = within(vocabList).getAllByRole('button', { name: /Tập viết/i });
     await user.click(writingButtons[0]);
 
+    const toolModal = await screen.findByTestId('secondary-tool-modal');
     expect(
-      await screen.findByText(/Tập viết Chữ Hán trên ô Mễ Tự Cách/i),
+      await within(toolModal).findByText(/Tập viết Chữ Hán trên ô Mễ Tự Cách/i),
     ).toBeInTheDocument();
-    const backBtn = screen.getByTestId('contextual-back-btn');
+    const backBtn = within(toolModal).getByTestId('contextual-back-btn');
     expect(backBtn).toHaveTextContent(/Quay lại Bài 1/i);
 
     await user.click(backBtn);
     await waitFor(() => {
-      expect(screen.getByText(/Bài 1 · HSK 1/i)).toBeInTheDocument();
+      expect(screen.queryByTestId('secondary-tool-modal')).not.toBeInTheDocument();
+      expect(screen.getByRole('heading', { level: 1, name: 'AI小语，你好！' })).toBeInTheDocument();
+      expect(window.location.hash).toBe('#/lesson/1');
     });
 
-    // 2. Reading -> Passage -> Writing -> BackBar returns to the exact Reading passage
-    const bottomNav = screen.getByRole('navigation', { name: /Điều hướng nhanh/i });
-    await user.click(within(bottomNav).getByTestId('bottom-menu-btn'));
-    await user.click(await screen.findByRole('button', { name: /Đọc hiểu phân cấp/i }));
+    // 2. Step to Lesson 3 -> Open Dictionary tool from Tools Drawer -> BackBar returns to Lesson 3
+    await user.click(screen.getByTestId('lesson-step-3'));
+    expect(await screen.findByText('我是中国人')).toBeInTheDocument();
 
-    const passageCard = await screen.findByTestId('reading-card-read-hsk1-1');
-    await user.click(passageCard);
-    expect(
-      (await screen.findAllByText(/Xin chào, tôi là sinh viên Việt Nam/i)).length,
-    ).toBeGreaterThan(0);
+    await user.click(screen.getByTestId('tools-drawer-btn'));
+    const drawer = await screen.findByRole('dialog', { name: /Tài liệu & Công cụ/i });
+    await user.click(within(drawer).getByTestId('tool-btn-dictionary'));
 
-    // Click first token ("你好") in the passage to open Word Inspector
-    const tokenBtn = screen.getAllByTitle(/Tra từ: 你好/i)[0];
-    await user.click(tokenBtn);
+    const dictModal = await screen.findByTestId('secondary-tool-modal');
+    expect(await within(dictModal).findByTestId('dictionary-list')).toBeInTheDocument();
+    const dictBackBtn = within(dictModal).getByTestId('contextual-back-btn');
+    expect(dictBackBtn).toHaveTextContent(/Quay lại Bài 3/i);
 
-    const writeBtns = await screen.findAllByRole('button', { name: /Tập viết 你/i });
-    await user.click(writeBtns[0]);
-
-    expect(
-      await screen.findByText(/Tập viết Chữ Hán trên ô Mễ Tự Cách/i),
-    ).toBeInTheDocument();
-    const readingBackBtn = screen.getByTestId('contextual-back-btn');
-    expect(readingBackBtn).toHaveTextContent(/Quay lại Bài đọc · HSK 1/i);
-
-    await user.click(readingBackBtn);
+    await user.click(dictBackBtn);
     await waitFor(() => {
-      expect(
-        screen.getAllByText(/Xin chào, tôi là sinh viên Việt Nam/i).length,
-      ).toBeGreaterThan(0);
+      expect(screen.queryByTestId('secondary-tool-modal')).not.toBeInTheDocument();
+      expect(screen.getByText('我是中国人')).toBeInTheDocument();
+      expect(window.location.hash).toBe('#/lesson/3');
     });
   });
 
@@ -185,40 +175,42 @@ describe('Baseline & R1 UX/UI Navigation & Regression', () => {
     expect(screen.getAllByTestId('dictionary-row').length).toBe(24);
   }, 60000);
 
-  it('supports AppShell mobile drawer Escape close + aria-modal, theme-toggle, showHanViet toggle, and QuickLookupModal search & navigation', async () => {
+  it('supports MinimalShell tools drawer Escape close + aria-modal, theme-toggle, showHanViet toggle, and QuickLookupModal search & navigation', async () => {
     const user = userEvent.setup();
     render(<App />);
 
-    // Open mobile drawer
-    await user.click(screen.getByRole('button', { name: /Mở menu điều hướng/i }));
-    const drawer = await screen.findByRole('dialog', { name: /Menu điều hướng/i });
+    // Open Tools Drawer
+    await user.click(screen.getByTestId('tools-drawer-btn'));
+    const drawer = await screen.findByRole('dialog', { name: /Tài liệu & Công cụ/i });
     expect(drawer).toHaveAttribute('aria-modal', 'true');
     expect(document.body.style.overflow).toBe('hidden');
+
+    // Web OTA button inside Tools Drawer shows live status without calling window.location.reload
+    const updateBtn = within(drawer).getByRole('button', { name: /Cập nhật/i });
+    await user.click(updateBtn);
+    expect(await within(drawer).findByText(/Bản web luôn mới nhất ✓/i)).toBeInTheDocument();
 
     // Close drawer via Escape
     fireEvent.keyDown(window, { key: 'Escape' });
     await waitFor(() => {
-      expect(screen.queryByRole('dialog', { name: /Menu điều hướng/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog', { name: /Tài liệu & Công cụ/i })).not.toBeInTheDocument();
     });
     expect(document.body.style.overflow).toBe('');
-
-    // Web OTA button inside sidebar shows live status without calling window.location.reload
-    const updateBtns = screen.getAllByRole('button', { name: /Cập nhật/i });
-    await user.click(updateBtns[0]);
-    expect(await screen.findByText(/Bản web luôn mới nhất ✓/i)).toBeInTheDocument();
 
     // Toggle theme
     const themeToggle = screen.getByTestId('theme-toggle');
     await user.click(themeToggle);
     expect(document.documentElement.classList.contains('dark')).toBe(true);
 
-    // Toggle showHanViet off and verify Lesson view hides Hán-Việt badges
-    const hanVietToggle = screen.getAllByTestId('hanviet-toggle')[0];
+    // Toggle showHanViet off and verify SequentialLessonWorkspace hides Hán-Việt badges
+    expect(screen.getAllByText(/^Hán-Việt:/i).length).toBeGreaterThan(0);
+    const hanVietToggle = screen.getByTestId('hanviet-toggle');
     expect(hanVietToggle).toHaveAttribute('aria-pressed', 'true');
     await user.click(hanVietToggle);
     expect(hanVietToggle).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryAllByText(/^Hán-Việt:/i)).toHaveLength(0);
 
-    // QuickLookupModal search & navigate to lesson
+    // QuickLookupModal search & navigate to Lesson 3
     await user.click(screen.getByRole('button', { name: /Tra cứu nhanh/i }));
     const lookupDialog = await screen.findByRole('dialog', {
       name: /Tra cứu nhanh từ vựng HSK 1–3/i,
@@ -226,15 +218,16 @@ describe('Baseline & R1 UX/UI Navigation & Regression', () => {
     const lookupInput = within(lookupDialog).getByRole('searchbox', {
       name: /Tìm kiếm từ vựng nhanh/i,
     });
-    await user.type(lookupInput, 'nihao');
+    await user.type(lookupInput, 'zhongguo');
 
     const openLessonBtn = await within(lookupDialog).findByRole('button', {
-      name: /Mở Bài 1/i,
+      name: /Mở Bài 3/i,
     });
     await user.click(openLessonBtn);
 
-    expect(await screen.findByText(/Bài 1 · HSK 1/i)).toBeInTheDocument();
-    expect(screen.queryAllByTestId('lesson-hanviet-badge')).toHaveLength(0);
+    expect(await screen.findByText(/Bài 3 \/ 15/i)).toBeInTheDocument();
+    expect(screen.getByText('我是中国人')).toBeInTheDocument();
+    expect(screen.queryAllByText(/^Hán-Việt:/i)).toHaveLength(0);
   });
 
   it('handles otaUpdater web fallback and native CapacitorHttp download path cleanly', async () => {

@@ -5,6 +5,23 @@ import path from 'node:path';
 import { chromium } from 'playwright-core';
 
 const ROOT_DIR = process.cwd();
+const DEFAULT_SCREENSHOT_DIR =
+  'C:\\Users\\Dutch\\.gemini\\antigravity\\scratch\\teamwork_tmp\\61859f7b-f86d-4df7-8154-6c5c6e3b4560\\ui-audit-screenshots';
+
+function resolveScreenshotDir() {
+  const raw = process.env.UI_AUDIT_SCREENSHOT_DIR;
+  if (raw === 'none' || raw === '0' || raw === 'false') {
+    return null;
+  }
+  const target = path.resolve(raw && raw.trim() ? raw.trim() : DEFAULT_SCREENSHOT_DIR);
+  const rel = path.relative(ROOT_DIR, target);
+  if (!rel.startsWith('..') && !path.isAbsolute(rel)) {
+    throw new Error(
+      `Refusing to write UI audit screenshots inside workspace (${target}). Set UI_AUDIT_SCREENSHOT_DIR to an external temp path.`,
+    );
+  }
+  return target;
+}
 
 const BROWSER_CANDIDATES = [
   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
@@ -79,6 +96,14 @@ const VIEWPORTS = [
   { name: 'desktop-1280', width: 1280, height: 800, isMobile: false },
 ];
 
+async function saveScreenshot(page, screenshotDir, fileName, savedScreenshots) {
+  if (!screenshotDir) return;
+  fs.mkdirSync(screenshotDir, { recursive: true });
+  const outPath = path.join(screenshotDir, fileName);
+  await page.screenshot({ path: outPath, fullPage: false });
+  savedScreenshots.push(outPath);
+}
+
 async function checkLayoutInvariants(page, viewport, stepLabel, failures) {
   const metrics = await page.evaluate(() => {
     const docEl = document.documentElement;
@@ -99,8 +124,6 @@ async function checkLayoutInvariants(page, viewport, stepLabel, failures) {
       if (rect.width === 0 || rect.height === 0) {
         continue;
       }
-      // Check height >= 43.5px (accounting for subpixel rounding on 44px min-height)
-      // Separate visible text from aria-label/title so icon-only buttons with aria-label also enforce width >= 43.5px
       const visibleText = (
         (el instanceof HTMLElement ? el.innerText : el.textContent) || ''
       ).trim();
@@ -124,7 +147,16 @@ async function checkLayoutInvariants(page, viewport, stepLabel, failures) {
       }
     }
 
-    return { scrollWidth, innerWidth, smallControls };
+    const brokenImages = [];
+    for (const img of Array.from(document.querySelectorAll('img'))) {
+      const style = window.getComputedStyle(img);
+      if (style.display === 'none' || style.visibility === 'hidden') continue;
+      if (img.complete && img.naturalWidth === 0) {
+        brokenImages.push(img.getAttribute('src') || img.getAttribute('alt') || 'unknown-img');
+      }
+    }
+
+    return { scrollWidth, innerWidth, smallControls, brokenImages };
   });
 
   if (metrics.scrollWidth > metrics.innerWidth) {
@@ -140,30 +172,50 @@ async function checkLayoutInvariants(page, viewport, stepLabel, failures) {
       );
     }
   }
-}
 
-async function navigateViaNav(page, viewport, labelRegex) {
-  if (viewport.isMobile) {
-    // Check bottom nav first
-    const bottomNav = page.getByRole('navigation', { name: 'Điều hướng nhanh' });
-    const bottomBtn = bottomNav.getByRole('button', { name: labelRegex });
-    if ((await bottomBtn.count()) > 0 && (await bottomBtn.first().isVisible())) {
-      await bottomBtn.first().click();
-      return;
+  if (metrics.brokenImages.length > 0) {
+    for (const imgSrc of metrics.brokenImages) {
+      failures.push(`[${viewport.name}] [${stepLabel}] Broken <img> detected: ${imgSrc}`);
     }
-    // Otherwise open mobile drawer
-    await page.getByRole('button', { name: 'Mở menu điều hướng' }).click();
-    const drawer = page.getByRole('dialog', { name: 'Menu điều hướng' });
-    await drawer.waitFor({ state: 'visible' });
-    await drawer.getByRole('button', { name: labelRegex }).click();
-    await drawer.waitFor({ state: 'hidden' });
-  } else {
-    const sidebarNav = page.getByRole('navigation', { name: 'Menu chính' });
-    await sidebarNav.getByRole('button', { name: labelRegex }).click();
   }
 }
 
-async function auditViewport(browser, baseUrl, viewport, failures) {
+async function verifyVisibleSlideImages(page, viewport, stepLabel, failures) {
+  const viewer = page.getByTestId('slide-deck-viewer');
+  await viewer.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(250);
+
+  const imgStats = await page.evaluate(async () => {
+    const imgs = Array.from(document.querySelectorAll('[data-testid="slide-deck-viewer"] img'));
+    const results = [];
+    for (const img of imgs) {
+      img.loading = 'eager';
+      if (!img.complete) {
+        await new Promise((resolve) => {
+          img.addEventListener('load', resolve, { once: true });
+          img.addEventListener('error', resolve, { once: true });
+          setTimeout(resolve, 4000);
+        });
+      }
+      results.push({
+        src: img.getAttribute('src') || '',
+        complete: img.complete,
+        naturalWidth: img.naturalWidth,
+      });
+    }
+    return results;
+  });
+
+  for (const item of imgStats) {
+    if (!item.complete || item.naturalWidth === 0) {
+      failures.push(
+        `[${viewport.name}] [${stepLabel}] Slide image failed to load: ${item.src} (complete=${item.complete}, naturalWidth=${item.naturalWidth})`,
+      );
+    }
+  }
+}
+
+async function auditViewport(browser, baseUrl, viewport, failures, screenshotDir, savedScreenshots) {
   const context = await browser.newContext({
     viewport: { width: viewport.width, height: viewport.height },
   });
@@ -171,6 +223,8 @@ async function auditViewport(browser, baseUrl, viewport, failures) {
 
   const consoleErrors = [];
   const pageErrors = [];
+  const httpErrors = [];
+
   page.on('console', (msg) => {
     if (msg.type() === 'error') {
       consoleErrors.push(msg.text());
@@ -178,6 +232,11 @@ async function auditViewport(browser, baseUrl, viewport, failures) {
   });
   page.on('pageerror', (err) => {
     pageErrors.push(err.message);
+  });
+  page.on('response', (res) => {
+    if (res.status() >= 400) {
+      httpErrors.push(`${res.status()} ${res.url()}`);
+    }
   });
 
   // Mock HanziWriter CDN cleanly so audit runs 100% offline with zero spurious network errors
@@ -201,7 +260,7 @@ async function auditViewport(browser, baseUrl, viewport, failures) {
     });
   });
 
-  // Block Google Fonts external requests cleanly or fulfill empty CSS so offline audit never stalls
+  // Block Google Fonts external requests cleanly so offline audit never stalls
   await page.route('https://fonts.googleapis.com/**', (route) =>
     route.fulfill({ status: 200, contentType: 'text/css', body: '' }),
   );
@@ -210,12 +269,96 @@ async function auditViewport(browser, baseUrl, viewport, failures) {
   );
 
   try {
-    await page.goto(baseUrl, { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('h2', { timeout: 10000 });
-    await checkLayoutInvariants(page, viewport, 'Dashboard', failures);
+    await page.goto(baseUrl, { waitUntil: 'networkidle' });
+    await page.waitForSelector('[data-testid="lesson-step-1"]', { timeout: 10000 });
 
-    // QuickLookupModal
-    await page.getByRole('button', { name: 'Tra cứu nhanh' }).click();
+    // 1. Verify immediate landing on Lesson 1–15 sequential path without legacy clutter
+    const landingState = await page.evaluate(() => ({
+      text: document.body.innerText,
+      hasLegacySidebar: Boolean(document.querySelector('nav[aria-label="Menu chính"]')),
+      hasLegacyBottomNav: Boolean(document.querySelector('nav[aria-label="Điều hướng nhanh"]')),
+      stepCount: document.querySelectorAll('[data-testid^="lesson-step-"]').length,
+    }));
+
+    if (!landingState.text.includes('AI小语，你好！') || !landingState.text.includes('Bài 1 / 15')) {
+      failures.push(`[${viewport.name}] [Landing] Did not land directly on Lesson 1 (AI小语，你好！ / Bài 1 / 15).`);
+    }
+    if (landingState.hasLegacySidebar) {
+      failures.push(`[${viewport.name}] [Landing] Legacy multi-group sidebar detected in main view.`);
+    }
+    if (landingState.hasLegacyBottomNav) {
+      failures.push(`[${viewport.name}] [Landing] Legacy 5-tab bottom navigation detected in main view.`);
+    }
+    if (landingState.stepCount !== 15) {
+      failures.push(`[${viewport.name}] [Landing] Expected 15 sequential lesson steps, found ${landingState.stepCount}.`);
+    }
+
+    await checkLayoutInvariants(page, viewport, 'Lesson1Landing', failures);
+
+    if (viewport.name === 'mobile-320') {
+      await saveScreenshot(page, screenshotDir, 'mobile-320-lesson1.png', savedScreenshots);
+    } else if (viewport.name === 'mobile-390') {
+      await saveScreenshot(page, screenshotDir, 'mobile-390-lesson1.png', savedScreenshots);
+    } else if (viewport.name === 'desktop-1280') {
+      await saveScreenshot(page, screenshotDir, 'desktop-1280-lesson1.png', savedScreenshots);
+    }
+
+    // 2. Sequential stepping: Lesson 1 -> Lesson 2 -> Lesson 15 -> Lesson 14 -> Lesson 1
+    await page.getByTestId('next-lesson-btn').click();
+    await page.waitForSelector('h1:has-text("我叫李文")');
+    await checkLayoutInvariants(page, viewport, 'Lesson2', failures);
+
+    await page.getByTestId('lesson-step-15').click();
+    await page.waitForSelector('h1:has-text("大兴机场见！")');
+    await checkLayoutInvariants(page, viewport, 'Lesson15', failures);
+
+    await page.getByTestId('prev-lesson-btn').click();
+    await page.waitForSelector('h1:has-text("我看了一个电影")');
+    await checkLayoutInvariants(page, viewport, 'Lesson14', failures);
+
+    await page.getByTestId('lesson-step-1').click();
+    await page.waitForSelector('h1:has-text("AI小语，你好！")');
+
+    // 3. Inline LessonMediaPanel (<audio> + PDF cards)
+    const mediaPanel = page.getByTestId('lesson-media-panel');
+    await mediaPanel.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
+
+    const mediaCounts = await page.evaluate(() => ({
+      audioEls: document.querySelectorAll('[data-testid="lesson-media-panel"] audio').length,
+      pdfCards: document.querySelectorAll('[data-testid^="pdf-asset-"]').length,
+    }));
+    if (mediaCounts.audioEls === 0) {
+      failures.push(`[${viewport.name}] [LessonMediaPanel] Expected >= 1 local <audio> element on Lesson 1, found 0.`);
+    }
+    if (mediaCounts.pdfCards !== 3) {
+      failures.push(`[${viewport.name}] [LessonMediaPanel] Expected 3 PDF cards, found ${mediaCounts.pdfCards}.`);
+    }
+    await checkLayoutInvariants(page, viewport, 'LessonMediaPanel', failures);
+
+    // 4. Inline Flashcards toggle
+    await page.getByTestId('view-mode-flashcard').scrollIntoViewIfNeeded();
+    await page.getByTestId('view-mode-flashcard').click();
+    await checkLayoutInvariants(page, viewport, 'VocabFlashcards', failures);
+    await page.getByTestId('view-mode-list').click();
+
+    // 5. Inline SlideDeckViewer + image verification + desktop slides/media screenshot
+    const slideViewer = page.getByTestId('slide-deck-viewer');
+    await slideViewer.scrollIntoViewIfNeeded();
+    await verifyVisibleSlideImages(page, viewport, 'SlideDeckViewer-Slide1', failures);
+    await page.getByTestId('slide-next-btn').click();
+    await verifyVisibleSlideImages(page, viewport, 'SlideDeckViewer-Slide2', failures);
+    await checkLayoutInvariants(page, viewport, 'SlideDeckViewer', failures);
+
+    if (viewport.name === 'desktop-1280') {
+      await slideViewer.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(200);
+      await saveScreenshot(page, screenshotDir, 'desktop-1280-slides-and-media.png', savedScreenshots);
+    }
+
+    // 6. Quick Lookup (Ctrl+K)
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'auto' }));
+    await page.keyboard.press('Control+k');
     const lookupDialog = page.getByRole('dialog', { name: 'Tra cứu nhanh từ vựng HSK 1–3' });
     await lookupDialog.waitFor({ state: 'visible' });
     await lookupDialog.getByRole('searchbox').fill('nihao');
@@ -223,74 +366,43 @@ async function auditViewport(browser, baseUrl, viewport, failures) {
     await lookupDialog.getByRole('button', { name: 'Đóng tra cứu nhanh' }).click();
     await lookupDialog.waitFor({ state: 'hidden' });
 
-    // Mobile Drawer open/close check
-    if (viewport.isMobile) {
-      await page.getByRole('button', { name: 'Mở menu điều hướng' }).click();
-      const drawer = page.getByRole('dialog', { name: 'Menu điều hướng' });
-      await drawer.waitFor({ state: 'visible' });
-      await checkLayoutInvariants(page, viewport, 'MobileDrawer', failures);
-      await page.keyboard.press('Escape');
-      await drawer.waitFor({ state: 'hidden' });
+    // 7. Tools Drawer + Secondary Tool Modal + MaterialImporterModal
+    await page.getByTestId('tools-drawer-btn').click();
+    const drawer = page.getByRole('dialog', { name: 'Tài liệu & Công cụ' });
+    await drawer.waitFor({ state: 'visible' });
+    await checkLayoutInvariants(page, viewport, 'ToolsDrawer', failures);
+
+    if (viewport.name === 'desktop-1280') {
+      await saveScreenshot(page, screenshotDir, 'desktop-1280-tools-drawer.png', savedScreenshots);
     }
 
-    // Lessons -> Lesson Detail -> Writing -> BackBar
-    await navigateViaNav(page, viewport, /Khóa học/i);
-    await page.waitForSelector('[data-testid="level-progress-banner"]');
-    await checkLayoutInvariants(page, viewport, 'LessonsCatalog', failures);
+    // Open Importer Modal from Tools Drawer
+    await drawer.getByTestId('open-importer-btn').click();
+    await drawer.waitFor({ state: 'hidden' });
+    const importerModal = page.getByTestId('material-importer-modal');
+    await importerModal.waitFor({ state: 'visible' });
+    await checkLayoutInvariants(page, viewport, 'MaterialImporterModal', failures);
 
-    await page.getByRole('button', { name: /Vào học/i }).first().click();
-    await page.waitForSelector('[data-testid="lesson-vocab-list"]');
-    await checkLayoutInvariants(page, viewport, 'LessonDetail', failures);
+    if (viewport.name === 'desktop-1280') {
+      await saveScreenshot(page, screenshotDir, 'desktop-1280-importer-modal.png', savedScreenshots);
+    }
 
-    await page
-      .locator('[data-testid="lesson-vocab-row"]')
-      .first()
-      .getByRole('button', { name: /Tập viết/i })
-      .click();
+    await importerModal.getByTestId('importer-tab-cli').click();
+    await checkLayoutInvariants(page, viewport, 'MaterialImporterCLI', failures);
+    await importerModal.getByTestId('close-importer-btn').click();
+    await importerModal.waitFor({ state: 'hidden' });
+
+    // Open Secondary Tool (Tập viết) from Tools Drawer -> close preserves Lesson 1
+    await page.getByTestId('tools-drawer-btn').click();
+    await drawer.waitFor({ state: 'visible' });
+    await drawer.getByTestId('tool-btn-writing').click();
+    const toolModal = page.getByTestId('secondary-tool-modal');
+    await toolModal.waitFor({ state: 'visible' });
     await page.waitForSelector('[data-testid="custom-hanzi-input"]');
-    await checkLayoutInvariants(page, viewport, 'WritingStudio', failures);
-
-    await page.getByTestId('contextual-back-btn').click();
-    await page.waitForSelector('[data-testid="lesson-vocab-list"]');
-
-    // Reading
-    await navigateViaNav(page, viewport, /Bài đọc/i);
-    await page.waitForSelector('[data-testid="reading-card-read-hsk1-1"]');
-    await checkLayoutInvariants(page, viewport, 'ReadingCatalog', failures);
-    await page.getByTestId('reading-card-read-hsk1-1').click();
-    await checkLayoutInvariants(page, viewport, 'ReadingPassage', failures);
-
-    // Dictionary + Radicals
-    await navigateViaNav(page, viewport, /Từ điển/i);
-    await page.waitForSelector('[data-testid="dictionary-list"]');
-    await page.getByRole('button', { name: /Tra bộ thủ/i }).click();
-    await checkLayoutInvariants(page, viewport, 'Dictionary+Radicals', failures);
-
-    // Pinyin
-    await navigateViaNav(page, viewport, /Pinyin/i);
-    await checkLayoutInvariants(page, viewport, 'PinyinToneLab', failures);
-    await page.getByRole('button', { name: '23 Thanh mẫu' }).click();
-    await checkLayoutInvariants(page, viewport, 'PinyinInitials', failures);
-
-    // Practice + Cloze + Mistakes
-    await navigateViaNav(page, viewport, /Ôn tập/i);
-    await page.waitForSelector('[data-testid="practice-mode-cloze"]');
-    await checkLayoutInvariants(page, viewport, 'PracticeSRS', failures);
-    await page.getByTestId('practice-mode-cloze').click();
-    await checkLayoutInvariants(page, viewport, 'PracticeCloze', failures);
-    await page.getByTestId('practice-mode-mistakes').click();
-    await checkLayoutInvariants(page, viewport, 'PracticeMistakes', failures);
-
-    // Grammar
-    await navigateViaNav(page, viewport, /Từ loại & Cấu trúc câu/i);
-    await checkLayoutInvariants(page, viewport, 'GrammarBasicsView', failures);
-
-    // HSK Mock Test
-    await navigateViaNav(page, viewport, /Thi thử HSK/i);
-    await checkLayoutInvariants(page, viewport, 'HskMockTestCatalog', failures);
-    await page.getByRole('button', { name: /Bắt đầu thi thử/i }).first().click();
-    await page.waitForSelector('[data-testid="hsk-countdown-timer"]');
-    await checkLayoutInvariants(page, viewport, 'HskMockTestActive', failures);
+    await checkLayoutInvariants(page, viewport, 'WritingToolModal', failures);
+    await toolModal.getByTestId('close-tool-modal-btn').click();
+    await toolModal.waitFor({ state: 'hidden' });
+    await page.waitForSelector('h1:has-text("AI小语，你好！")');
 
     if (consoleErrors.length > 0) {
       for (const err of consoleErrors) {
@@ -302,6 +414,11 @@ async function auditViewport(browser, baseUrl, viewport, failures) {
         failures.push(`[${viewport.name}] pageerror: ${err}`);
       }
     }
+    if (httpErrors.length > 0) {
+      for (const err of httpErrors) {
+        failures.push(`[${viewport.name}] HTTP >= 400: ${err}`);
+      }
+    }
   } finally {
     await context.close();
   }
@@ -309,6 +426,7 @@ async function auditViewport(browser, baseUrl, viewport, failures) {
 
 async function main() {
   const executablePath = findBrowserExecutable();
+  const screenshotDir = resolveScreenshotDir();
   await runBuildIfNeeded();
 
   const port = await getFreePort();
@@ -326,6 +444,7 @@ async function main() {
 
   let browser;
   const failures = [];
+  const savedScreenshots = [];
 
   try {
     await waitForServer(baseUrl, 15000);
@@ -337,7 +456,7 @@ async function main() {
 
     for (const viewport of VIEWPORTS) {
       console.log(`Auditing viewport ${viewport.name} (${viewport.width}x${viewport.height})...`);
-      await auditViewport(browser, baseUrl, viewport, failures);
+      await auditViewport(browser, baseUrl, viewport, failures, screenshotDir, savedScreenshots);
     }
   } finally {
     if (browser) {
@@ -360,6 +479,13 @@ async function main() {
     });
   }
 
+  if (savedScreenshots.length > 0) {
+    console.log('\nSaved UI Audit screenshots:');
+    for (const s of savedScreenshots) {
+      console.log(`  - ${s}`);
+    }
+  }
+
   if (failures.length > 0) {
     console.error('\nUI Audit FAILED with issues:');
     for (const f of failures) {
@@ -367,7 +493,7 @@ async function main() {
     }
     process.exitCode = 1;
   } else {
-    console.log('\nUI Audit PASSED across all viewports (320x568, 390x844, 1280x800) with 0 overflow, 0 undersized mobile targets, and 0 console/page errors.');
+    console.log('\nUI Audit PASSED across all viewports (320x568, 390x844, 1280x800) with 0 overflow, 0 undersized mobile targets, 0 HTTP>=400, 0 broken images, and 0 console/page errors.');
   }
 }
 

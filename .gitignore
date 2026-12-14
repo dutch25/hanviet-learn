@@ -24,3 +24,9 @@ dist-ssr
 *.sw?
 
 .vercel
+
+# Large HSK 1 raw audio/video/PDF media (keep public/media/hsk1/slides/ tracked)
+public/media/hsk1/workbook/
+public/media/hsk1/pptx-audio/
+public/media/hsk1/ctibooks/
+

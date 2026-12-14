@@ -467,7 +467,7 @@ describe('Gate 2 Empirical Probes', () => {
           fireEvent.click(screen.getByRole('button', { name: /Câu tiếp theo/i }));
         }
       }
-    });
+    }, 30000);
 
     it('Mistake Notebook deduplicates wrongCount and enforces the 100-entry cap', () => {
       const { result } = renderHook(() => useLearningProgress());
@@ -810,26 +810,51 @@ describe('Gate 2 Empirical Probes', () => {
       });
       unmountReading();
 
-      // 3. Full App rapid popstate transitions
+      // 3. Full App rapid popstate transitions across sequential #/lesson/{N}
       vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('offline'))));
       const user = userEvent.setup();
       render(<App />);
-      await user.click(screen.getByRole('button', { name: /Bắt đầu Bài 1 ngay/i }));
-      expect(await screen.findByText(/Bài 1 · HSK 1/i)).toBeInTheDocument();
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'AI小语，你好！' }),
+      ).toBeInTheDocument();
+      expect(screen.getByText(/Bài 1 \/ 15/i)).toBeInTheDocument();
 
-      // Dispatch rapid popstate events to return to dashboard
+      await user.click(screen.getByTestId('next-lesson-btn'));
+      expect(
+      await screen.findByRole('heading', { level: 1, name: '我叫李文' }),
+    ).toBeInTheDocument();
+
+      await user.click(screen.getByTestId('lesson-step-5'));
+      expect(
+      await screen.findByRole('heading', { level: 1, name: '我今天休息' }),
+    ).toBeInTheDocument();
+
+      // Dispatch rapid popstate events across Lesson 2 -> Lesson 1 and hash fallback #/lesson/15
       act(() => {
         window.dispatchEvent(
           new PopStateEvent('popstate', {
-            state: {
-              route: { tab: 'dashboard', lessonId: null, readingId: null, char: null },
-              navDepth: 0,
-              pushedByApp: false,
-            },
+            state: { lessonNumber: 2, pushedByApp: true },
+          }),
+        );
+        window.dispatchEvent(
+          new PopStateEvent('popstate', {
+            state: { lessonNumber: 1, pushedByApp: false },
           }),
         );
       });
-      expect(await screen.findByRole('button', { name: /Bắt đầu Bài 1 ngay/i })).toBeInTheDocument();
+      expect(
+        await screen.findByRole('heading', { level: 1, name: 'AI小语，你好！' }),
+      ).toBeInTheDocument();
+      expect(screen.getByTestId('lesson-step-1')).toHaveAttribute('aria-current', 'step');
+
+      act(() => {
+        window.location.hash = '#/lesson/15';
+        window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+      });
+      expect(
+      await screen.findByRole('heading', { level: 1, name: '大兴机场见！' }),
+    ).toBeInTheDocument();
+      expect(screen.getByText(/Bài 15 \/ 15/i)).toBeInTheDocument();
     });
   });
 

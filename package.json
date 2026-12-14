@@ -10,7 +10,10 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "ui:audit": "node scripts/ui-audit.mjs"
+    "ui:audit": "node scripts/ui-audit.mjs",
+    "sync:pptx": "python scripts/extract-pptx.py",
+    "sync:materials": "node scripts/crawl-hsk1-materials.mjs --download",
+    "materials:crawl": "node scripts/crawl-hsk1-materials.mjs"
   },
   "dependencies": {
     "@capacitor/core": "^9.1.1",
