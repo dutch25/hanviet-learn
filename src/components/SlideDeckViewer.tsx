@@ -14,6 +14,8 @@ import type {
 } from '../types/materials';
 import { isLocalMediaIndexed, resolveMediaSource } from '../utils/mediaStore';
 import { speakChinese, stopSpeaking } from '../utils/speech';
+import { segmentSentenceTokens } from '../utils/wordLookup';
+import { InlineWordCard } from './InlineWordCard';
 
 export interface SlideDeckViewerProps {
   lessonNumber: number;
@@ -81,6 +83,7 @@ const SlideDeckViewerInner: React.FC<SlideDeckViewerProps> = ({
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [resolvedAudios, setResolvedAudios] = useState<Record<string, ResolvedMediaSource>>({});
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [slideLookupText, setSlideLookupText] = useState<string | null>(null);
 
   // Stop speech when unmounting or switching lesson key
   useEffect(() => {
@@ -372,11 +375,43 @@ const SlideDeckViewerInner: React.FC<SlideDeckViewerProps> = ({
                       <p
                         className={
                           isHanzi
-                            ? 'font-hanzi text-lg sm:text-xl font-semibold text-[#1C1B18] dark:text-[#F3EFE8] leading-snug'
+                            ? 'font-hanzi text-lg sm:text-xl font-semibold text-[#1C1B18] dark:text-[#F3EFE8] leading-snug flex flex-wrap items-center gap-0.5'
                             : 'text-sm text-[#5C574F] dark:text-[#B8B0A4] leading-relaxed'
                         }
                       >
-                        {line}
+                        {isHanzi
+                          ? segmentSentenceTokens(line).map((tok, tIdx) =>
+                              tok.isHanzi ? (
+                                <span
+                                  key={`${idx}-stok-${tIdx}`}
+                                  role="button"
+                                  tabIndex={0}
+                                  onClick={() => {
+                                    const next = slideLookupText === tok.text ? null : tok.text;
+                                    setSlideLookupText(next);
+                                    if (next) speakChinese(tok.text, speechRate);
+                                  }}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter' || e.key === ' ') {
+                                      e.preventDefault();
+                                      const next = slideLookupText === tok.text ? null : tok.text;
+                                      setSlideLookupText(next);
+                                      if (next) speakChinese(tok.text, speechRate);
+                                    }
+                                  }}
+                                  className={`inline-block px-0.5 py-0.5 rounded transition-colors cursor-pointer ${
+                                    slideLookupText === tok.text
+                                      ? 'bg-[#C9372C]/15 text-[#C9372C] dark:text-[#FCA5A5] underline underline-offset-4'
+                                      : 'hover:bg-[#EFE9DD] dark:hover:bg-[#2F2A24] hover:text-[#C9372C]'
+                                  }`}
+                                >
+                                  {tok.text}
+                                </span>
+                              ) : (
+                                <span key={`${idx}-stok-${tIdx}`}>{tok.text}</span>
+                              ),
+                            )
+                          : line}
                       </p>
                       {isHanzi && (
                         <button
@@ -393,6 +428,13 @@ const SlideDeckViewerInner: React.FC<SlideDeckViewerProps> = ({
                   );
                 })}
               </div>
+            )}
+            {slideLookupText && (
+              <InlineWordCard
+                tokenText={slideLookupText}
+                speechRate={speechRate}
+                onClose={() => setSlideLookupText(null)}
+              />
             )}
           </div>
 
@@ -470,6 +512,13 @@ const SlideDeckViewerInner: React.FC<SlideDeckViewerProps> = ({
                   );
                 })}
               </div>
+            )}
+            {slideLookupText && (
+              <InlineWordCard
+                tokenText={slideLookupText}
+                speechRate={speechRate}
+                onClose={() => setSlideLookupText(null)}
+              />
             )}
           </div>
 

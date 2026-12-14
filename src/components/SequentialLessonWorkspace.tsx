@@ -33,6 +33,8 @@ import type { LessonMaterials } from '../types/materials';
 import { playFeedbackSound } from '../utils/soundFeedback';
 import { extractUniqueHanzi, speakChinese, stopSpeaking } from '../utils/speech';
 import { getVietnameseReading } from '../utils/vietnameseReading';
+import { segmentSentenceTokens } from '../utils/wordLookup';
+import { InlineWordCard } from './InlineWordCard';
 import { LessonMediaPanel } from './LessonMediaPanel';
 import { SlideDeckViewer } from './SlideDeckViewer';
 import { SpeakButton, ToneHanzi, TonePinyin } from './ToneText';
@@ -247,6 +249,7 @@ export const SequentialLessonWorkspace: React.FC<SequentialLessonWorkspaceProps>
   const [activeSection, setActiveSection] = useState<LessonFlowSection>('all');
   const [vocabMode, setVocabMode] = useState<ReadingViewMode>(progress.preferences.readingViewMode);
   const [playingDialogueIdx, setPlayingDialogueIdx] = useState<number | null>(null);
+  const [lookupTarget, setLookupTarget] = useState<{ lineIdx: number; text: string } | null>(null);
   const dialogueStopRef = useRef(false);
   const dialogueTimerRef = useRef<number | null>(null);
 
@@ -610,9 +613,50 @@ export const SequentialLessonWorkspace: React.FC<SequentialLessonWorkspaceProps>
                           {line.role}
                         </span>
                       </div>
-                      <p className="font-hanzi text-lg sm:text-xl font-bold text-[#1C1B18] dark:text-[#F3EFE8]">
-                        {line.hanzi}
-                      </p>
+                      <div className="font-hanzi text-lg sm:text-xl font-bold text-[#1C1B18] dark:text-[#F3EFE8] flex flex-wrap items-center gap-0.5">
+                        {segmentSentenceTokens(line.hanzi).map((tok, tIdx) =>
+                          tok.isHanzi ? (
+                            <span
+                              key={`${idx}-tok-${tIdx}`}
+                              role="button"
+                              tabIndex={0}
+                              onClick={() => {
+                                const same =
+                                  lookupTarget?.lineIdx === idx && lookupTarget.text === tok.text;
+                                setLookupTarget(same ? null : { lineIdx: idx, text: tok.text });
+                                if (!same) speakChinese(tok.text, progress.preferences.speechRate);
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  const same =
+                                    lookupTarget?.lineIdx === idx && lookupTarget.text === tok.text;
+                                  setLookupTarget(same ? null : { lineIdx: idx, text: tok.text });
+                                  if (!same) speakChinese(tok.text, progress.preferences.speechRate);
+                                }
+                              }}
+                              title={`Tra từ "${tok.text}"`}
+                              className={`inline-block px-1 py-1 rounded-lg transition-colors cursor-pointer ${
+                                lookupTarget?.lineIdx === idx && lookupTarget.text === tok.text
+                                  ? 'bg-[#C9372C]/15 text-[#C9372C] dark:text-[#FCA5A5] underline decoration-2 underline-offset-4'
+                                  : 'hover:bg-[#EFE9DD] dark:hover:bg-[#2F2A24] hover:text-[#C9372C] dark:hover:text-[#FCA5A5]'
+                              }`}
+                            >
+                              {tok.text}
+                            </span>
+                          ) : (
+                            <span key={`${idx}-tok-${tIdx}`}>{tok.text}</span>
+                          ),
+                        )}
+                      </div>
+                      {lookupTarget?.lineIdx === idx && (
+                        <InlineWordCard
+                          tokenText={lookupTarget.text}
+                          speechRate={progress.preferences.speechRate}
+                          onClose={() => setLookupTarget(null)}
+                          onOpenWritingChar={onOpenWritingChar}
+                        />
+                      )}
                       {progress.preferences.showPinyin && (
                         <p className="font-mono text-xs sm:text-sm text-[#5C574F] dark:text-[#B8B0A4]">
                           {line.pinyin}
