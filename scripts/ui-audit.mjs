@@ -272,12 +272,18 @@ async function auditViewport(browser, baseUrl, viewport, failures, screenshotDir
     await page.goto(baseUrl, { waitUntil: 'networkidle' });
     await page.waitForSelector('[data-testid="lesson-step-1"]', { timeout: 10000 });
 
-    // 1. Verify immediate landing on Lesson 1–15 sequential path without legacy clutter
+    // 1. Verify immediate uncluttered landing on Guided Stage for Lesson 1–15 sequential path
     const landingState = await page.evaluate(() => ({
       text: document.body.innerText,
       hasLegacySidebar: Boolean(document.querySelector('nav[aria-label="Menu chính"]')),
       hasLegacyBottomNav: Boolean(document.querySelector('nav[aria-label="Điều hướng nhanh"]')),
       stepCount: document.querySelectorAll('[data-testid^="lesson-step-"]').length,
+      hasGuideStrip: Boolean(document.querySelector('[data-testid="beginner-guide-strip"]')),
+      hasSpotlightCard: Boolean(document.querySelector('[data-testid="spotlight-word-card"]')),
+      hasCollapsedSlides: !document.querySelector('[data-testid="slide-deck-viewer"]'),
+      hasCollapsedVocabList: !document.querySelector('[data-testid="lesson-vocab-list"]'),
+      hasCollapsedMediaPanel: !document.querySelector('[data-testid="lesson-media-panel"]'),
+      hasCollapsedNoteInput: !document.querySelector('[data-testid="lesson-note-input"]'),
     }));
 
     if (!landingState.text.includes('AI小语，你好！') || !landingState.text.includes('Bài 1 / 15')) {
@@ -291,6 +297,17 @@ async function auditViewport(browser, baseUrl, viewport, failures, screenshotDir
     }
     if (landingState.stepCount !== 15) {
       failures.push(`[${viewport.name}] [Landing] Expected 15 sequential lesson steps, found ${landingState.stepCount}.`);
+    }
+    if (!landingState.hasGuideStrip || !landingState.hasSpotlightCard) {
+      failures.push(`[${viewport.name}] [Landing] Missing beginner-guide-strip or spotlight-word-card on initial screen.`);
+    }
+    if (
+      !landingState.hasCollapsedSlides ||
+      !landingState.hasCollapsedVocabList ||
+      !landingState.hasCollapsedMediaPanel ||
+      !landingState.hasCollapsedNoteInput
+    ) {
+      failures.push(`[${viewport.name}] [Landing] Heavy secondary panels should be collapsed by default on landing.`);
     }
 
     await checkLayoutInvariants(page, viewport, 'Lesson1Landing', failures);
@@ -319,8 +336,41 @@ async function auditViewport(browser, baseUrl, viewport, failures, screenshotDir
     await page.getByTestId('lesson-step-1').click();
     await page.waitForSelector('h1:has-text("AI小语，你好！")');
 
-    // 3. Inline LessonMediaPanel (<audio> clips)
+    // 3. Guided Stage: 1-tap Next Word, InlineWordCard (>=44px mobile targets), Dialogue & Chunk Recall Quiz
+    await page.getByTestId('spotlight-next-word-btn').click();
+    await checkLayoutInvariants(page, viewport, 'GuidedSpotlightNext', failures);
+
+    const spotlightExampleToken = page
+      .locator('[data-testid="spotlight-word-card"] span[role="button"][title^="Bấm để tra"]')
+      .first();
+    await spotlightExampleToken.click();
+    const inlineCard = page.getByTestId('inline-word-lookup');
+    await inlineCard.waitFor({ state: 'visible' });
+    await checkLayoutInvariants(page, viewport, 'InlineWordCard', failures);
+    await inlineCard.getByRole('button', { name: 'Đóng tra từ' }).click();
+    await inlineCard.waitFor({ state: 'hidden' });
+
+    await page.getByTestId('start-chunk-quiz-btn').click();
+    await page.getByTestId('chunk-recall-quiz').waitFor({ state: 'visible' });
+    await checkLayoutInvariants(page, viewport, 'ChunkRecallQuiz', failures);
+
+    await page.getByTestId('guided-mode-dialogue').click();
+    await checkLayoutInvariants(page, viewport, 'GuidedDialogue', failures);
+    await page.getByTestId('guided-mode-vocab').click();
+
+    // 4. On-demand Secondary Resource Tabs: vocab -> media -> grammar -> slides -> workbook
+    await page.getByTestId('resource-tab-vocab').scrollIntoViewIfNeeded();
+    await page.getByTestId('resource-tab-vocab').click();
+    await page.getByTestId('lesson-vocab-list').waitFor({ state: 'visible' });
+    await checkLayoutInvariants(page, viewport, 'ResourceVocabList', failures);
+    await page.getByTestId('view-mode-flashcard').scrollIntoViewIfNeeded();
+    await page.getByTestId('view-mode-flashcard').click();
+    await checkLayoutInvariants(page, viewport, 'ResourceVocabFlashcards', failures);
+    await page.getByTestId('view-mode-list').click();
+
+    await page.getByTestId('resource-tab-media').click();
     const mediaPanel = page.getByTestId('lesson-media-panel');
+    await mediaPanel.waitFor({ state: 'visible' });
     await mediaPanel.scrollIntoViewIfNeeded();
     await page.waitForTimeout(300);
 
@@ -336,27 +386,31 @@ async function auditViewport(browser, baseUrl, viewport, failures, screenshotDir
     if (mediaCounts.audioEls === 0) {
       failures.push(`[${viewport.name}] [LessonMediaPanel] Expected >= 1 local <audio> element on Lesson 1, found 0.`);
     }
-    await checkLayoutInvariants(page, viewport, 'LessonMediaPanel', failures);
+    await checkLayoutInvariants(page, viewport, 'ResourceMediaPanel', failures);
 
-    // 4. Inline Flashcards toggle
-    await page.getByTestId('view-mode-flashcard').scrollIntoViewIfNeeded();
-    await page.getByTestId('view-mode-flashcard').click();
-    await checkLayoutInvariants(page, viewport, 'VocabFlashcards', failures);
-    await page.getByTestId('view-mode-list').click();
+    await page.getByTestId('resource-tab-grammar').click();
+    await page.getByTestId('lesson-note-input').waitFor({ state: 'visible' });
+    await checkLayoutInvariants(page, viewport, 'ResourceGrammarNotes', failures);
 
-    // 5. Inline SlideDeckViewer + image verification + desktop slides/media screenshot
+    // 5. On-demand SlideDeckViewer + image verification + desktop slides/media screenshot
+    await page.getByTestId('resource-tab-slides').click();
     const slideViewer = page.getByTestId('slide-deck-viewer');
+    await slideViewer.waitFor({ state: 'visible' });
     await slideViewer.scrollIntoViewIfNeeded();
     await verifyVisibleSlideImages(page, viewport, 'SlideDeckViewer-Slide1', failures);
     await page.getByTestId('slide-next-btn').click();
     await verifyVisibleSlideImages(page, viewport, 'SlideDeckViewer-Slide2', failures);
-    await checkLayoutInvariants(page, viewport, 'SlideDeckViewer', failures);
+    await checkLayoutInvariants(page, viewport, 'ResourceSlideDeck', failures);
 
     if (viewport.name === 'desktop-1280') {
       await slideViewer.scrollIntoViewIfNeeded();
       await page.waitForTimeout(200);
       await saveScreenshot(page, screenshotDir, 'desktop-1280-slides-and-media.png', savedScreenshots);
     }
+
+    await page.getByTestId('resource-tab-workbook').click();
+    await checkLayoutInvariants(page, viewport, 'ResourceWorkbook', failures);
+    await page.getByTestId('resource-tab-workbook').click();
 
     // 6. Quick Lookup (Ctrl+K)
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'auto' }));

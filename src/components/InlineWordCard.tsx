@@ -1,5 +1,6 @@
 import React from 'react';
 import { PenTool, Sparkles, X } from 'lucide-react';
+import { getVietnameseReading } from '../utils/vietnameseReading';
 import { lookupVocabOrRelated } from '../utils/wordLookup';
 import { ClickableHanziText } from './ClickableHanziText';
 import { SpeakButton } from './ToneText';
@@ -38,6 +39,11 @@ export const InlineWordCard: React.FC<InlineWordCardProps> = ({
                 {exact.pinyin}
               </span>
             )}
+            {exact && (
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#E6F4F1] dark:bg-[#132E27] text-[#146353] dark:text-[#6EE7B7]">
+                Âm đọc gần đúng: {getVietnameseReading(exact.pinyin, exact.id)}
+              </span>
+            )}
             {exact?.hanViet && (
               <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#FEF3C7] dark:bg-[#3A2C12] text-[#92400E] dark:text-[#FBBF24]">
                 Hán-Việt: {exact.hanViet}
@@ -57,7 +63,7 @@ export const InlineWordCard: React.FC<InlineWordCardProps> = ({
               onClick={() => onOpenWritingChar(firstChar)}
               title={`Tập viết "${firstChar}"`}
               aria-label={`Tập viết ${firstChar}`}
-              className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-xl bg-[#FAF6EE] dark:bg-[#26221D] border border-[#E5DDD0] dark:border-[#342F29] text-[#2B5EB8] dark:text-[#60A5FA] hover:border-[#2B5EB8] cursor-pointer"
+              className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl bg-[#FAF6EE] dark:bg-[#26221D] border border-[#E5DDD0] dark:border-[#342F29] text-[#2B5EB8] dark:text-[#60A5FA] hover:border-[#2B5EB8] cursor-pointer"
             >
               <PenTool className="w-4 h-4" />
             </button>
@@ -66,7 +72,7 @@ export const InlineWordCard: React.FC<InlineWordCardProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Đóng tra từ"
-            className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] text-[#5C574F] dark:text-[#A8A095] hover:text-[#1C1B18] cursor-pointer"
+            className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl bg-[#F4EFE6] dark:bg-[#26221D] text-[#5C574F] dark:text-[#A8A095] hover:text-[#1C1B18] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>

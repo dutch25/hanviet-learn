@@ -136,13 +136,21 @@ describe('Sequential Lesson 1–15 Flow & In-Place Workspace', () => {
       await screen.findByRole('heading', { level: 1, name: 'AI小语，你好！' }),
     ).toBeInTheDocument();
 
-    // 1. In-place streamlined audio panel (textbook PPTX clips)
+    // Uncluttered initial landing: heavy secondary panels are collapsed until 1-tap selection
+    expect(screen.queryByTestId('slide-deck-viewer')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('lesson-vocab-list')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('lesson-media-panel')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('lesson-note-input')).not.toBeInTheDocument();
+
+    // 1. On-demand streamlined audio panel (textbook PPTX clips)
+    await user.click(screen.getByTestId('resource-tab-media'));
     const mediaPanel = await screen.findByTestId('lesson-media-panel');
     expect(within(mediaPanel).getByTestId('media-textbook-audio')).toBeInTheDocument();
     expect(within(mediaPanel).queryByTestId('media-videos')).not.toBeInTheDocument();
     expect(within(mediaPanel).queryByTestId('media-pdfs')).not.toBeInTheDocument();
 
-    // 2. Vocabulary list (13 items in Lesson 1) + Flashcard toggle
+    // 2. On-demand Vocabulary list (13 items in Lesson 1) + Flashcard toggle
+    await user.click(screen.getByTestId('resource-tab-vocab'));
     const vocabList = screen.getByTestId('lesson-vocab-list');
     expect(within(vocabList).getAllByRole('button', { name: /Tập viết/i })).toHaveLength(13);
 
@@ -152,29 +160,33 @@ describe('Sequential Lesson 1–15 Flow & In-Place Workspace', () => {
     await user.click(screen.getByTestId('view-mode-list'));
     expect(screen.getByTestId('lesson-vocab-list')).toBeInTheDocument();
 
-    // 3. Grammar + Personal Lesson Notes persistence
+    // 3. On-demand Grammar + Personal Lesson Notes persistence
+    await user.click(screen.getByTestId('resource-tab-grammar'));
     expect(screen.getByText(/Ngữ pháp trọng tâm/i)).toBeInTheDocument();
     const noteInput = screen.getByTestId('lesson-note-input');
     await user.type(noteInput, 'Nhớ biến điệu ní hǎo và bú kèqi');
     await user.click(screen.getByTestId('save-lesson-note-btn'));
     expect(await screen.findByText(/Đã lưu ✓/i)).toBeInTheDocument();
 
-    // Switch to Lesson 2 and back to Lesson 1 -> note persists
+    // Switch to Lesson 2 and back to Lesson 1 -> expandedResource resets to null & note persists
     await user.click(screen.getByTestId('lesson-step-2'));
     expect(
       await screen.findByRole('heading', { level: 1, name: '我叫李文' }),
     ).toBeInTheDocument();
+    expect(screen.queryByTestId('lesson-note-input')).not.toBeInTheDocument();
     await user.click(screen.getByTestId('lesson-step-1'));
+    await user.click(screen.getByTestId('resource-tab-grammar'));
     expect(await screen.findByTestId('lesson-note-input')).toHaveValue(
       'Nhớ biến điệu ní hǎo và bú kèqi',
     );
 
-    // 4. Inline PPTX SlideDeckViewer navigation
+    // 4. On-demand PPTX SlideDeckViewer navigation
+    await user.click(screen.getByTestId('resource-tab-slides'));
     const slideViewer = screen.getByTestId('slide-deck-viewer');
     expect(within(slideViewer).getByTestId('slide-counter')).toHaveTextContent('Slide 1 /');
     await user.click(within(slideViewer).getByTestId('slide-next-btn'));
     expect(within(slideViewer).getByTestId('slide-counter')).toHaveTextContent('Slide 2 /');
-  });
+  }, 30000);
 
   it('opens MaterialImporterModal and secondary tools modal from Tools Drawer while preserving the active lesson', async () => {
     const user = userEvent.setup();

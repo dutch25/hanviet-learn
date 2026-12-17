@@ -41,7 +41,7 @@ export const ClickableHanziText: React.FC<ClickableHanziTextProps> = ({
               }
             }}
             title={`Bấm để tra "${tok.text}"`}
-            className={`inline-block px-0.5 py-0.5 rounded-lg transition-colors cursor-pointer ${
+            className={`inline-block px-1 py-1 rounded-lg transition-colors cursor-pointer ${
               activeToken === tok.text
                 ? 'bg-[#C9372C]/15 text-[#C9372C] dark:text-[#FCA5A5] underline decoration-2 underline-offset-4'
                 : 'hover:bg-[#EFE9DD] dark:hover:bg-[#2F2A24] hover:text-[#C9372C] dark:hover:text-[#FCA5A5]'

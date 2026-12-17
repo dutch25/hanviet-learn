@@ -251,6 +251,7 @@ describe('Gate 2 Boundary, Edge-Case & Persistence Probes', () => {
       await screen.findByRole('heading', { level: 1, name: 'AI小语，你好！' }),
     ).toBeInTheDocument();
 
+    await user.click(screen.getByTestId('resource-tab-grammar'));
     const noteInput = screen.getByTestId('lesson-note-input');
     await user.type(noteInput, 'Ghi chú ôn thi Bài 1');
     await user.click(screen.getByTestId('save-lesson-note-btn'));
@@ -270,6 +271,7 @@ describe('Gate 2 Boundary, Edge-Case & Persistence Probes', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'AI小语，你好！' }),
     ).toBeInTheDocument();
+    await user.click(screen.getByTestId('resource-tab-grammar'));
     expect(screen.getByTestId('lesson-note-input')).toHaveValue('Ghi chú ôn thi Bài 1');
   });
 

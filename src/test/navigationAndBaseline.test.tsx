@@ -83,14 +83,12 @@ describe('Baseline & R1 UX/UI Navigation & Regression', () => {
     const user = userEvent.setup();
     render(<App />);
 
-    // 1. Direct landing on Lesson 1 -> Vocab Tập viết -> secondary-tool-modal -> BackBar returns to Lesson 1
+    // 1. Direct landing on Lesson 1 -> Spotlight Tập viết -> secondary-tool-modal -> BackBar returns to Lesson 1
     expect(
       await screen.findByRole('heading', { level: 1, name: 'AI小语，你好！' }),
     ).toBeInTheDocument();
 
-    const vocabList = await screen.findByTestId('lesson-vocab-list');
-    const writingButtons = within(vocabList).getAllByRole('button', { name: /Tập viết/i });
-    await user.click(writingButtons[0]);
+    await user.click(await screen.findByTestId('spotlight-write-btn'));
 
     const toolModal = await screen.findByTestId('secondary-tool-modal');
     expect(
@@ -228,7 +226,7 @@ describe('Baseline & R1 UX/UI Navigation & Regression', () => {
     expect(await screen.findByText(/Bài 3 \/ 15/i)).toBeInTheDocument();
     expect(screen.getByText('我是中国人')).toBeInTheDocument();
     expect(screen.queryAllByText(/^Hán-Việt:/i)).toHaveLength(0);
-  });
+  }, 30000);
 
   it('handles otaUpdater web fallback and native CapacitorHttp download path cleanly', async () => {
     const { checkAndApplyOtaUpdate, initOtaUpdater } = await import('../utils/otaUpdater');

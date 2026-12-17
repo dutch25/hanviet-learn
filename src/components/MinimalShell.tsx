@@ -178,7 +178,7 @@ export const MinimalShell: React.FC<MinimalShellProps> = ({
               </div>
               <div className="text-[10px] sm:text-xs font-semibold text-[#6E675C] dark:text-[#A8A095] truncate">
                 <span className="md:hidden">
-                  新HSK 1 · Bài {currentLessonNumber}/{totalLessons}
+                  Bài {currentLessonNumber}/{totalLessons}
                 </span>
                 <span className="hidden md:inline">
                   Bài {currentLessonNumber}/{totalLessons} · {masteredHsk1Count}/{totalHsk1Vocab} từ · {xp} XP
@@ -304,7 +304,7 @@ export const MinimalShell: React.FC<MinimalShellProps> = ({
                   Tiện ích học tập
                 </h2>
                 <p className="text-xs text-[#6E675C] dark:text-[#A8A095]">
-                  Tùy chỉnh hiển thị & công cụ luyện tập bổ trợ
+                  Công cụ mở rộng & tùy chỉnh — không làm rối bài học chính
                 </p>
               </div>
               <button
@@ -454,7 +454,7 @@ export const MinimalShell: React.FC<MinimalShellProps> = ({
               {/* 4. Secondary Optional Tools (Open in dismissible modal, preserving active Lesson N) */}
               <section className="space-y-2">
                 <div className="text-[11px] font-bold uppercase tracking-wider text-[#6E675C] dark:text-[#A8A095]">
-                  Công cụ mở rộng
+                  6 công cụ học tập mở rộng
                 </div>
                 <div className="space-y-1.5">
                   {SECONDARY_TOOLS.map((tool) => {
