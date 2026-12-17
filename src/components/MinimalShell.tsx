@@ -297,7 +297,7 @@ export const MinimalShell: React.FC<MinimalShellProps> = ({
             className="fixed inset-0 bg-black/45 backdrop-blur-[1px]"
             onClick={() => setDrawerOpen(false)}
           />
-          <aside className="relative w-80 max-w-[90vw] bg-[#FCFBF8] dark:bg-[#1A1815] h-full shadow-2xl z-10 flex flex-col border-l border-[#EAE3D5] dark:border-[#342F29] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+          <aside className="animate-drawer-slide relative w-80 max-w-[90vw] bg-[#FCFBF8] dark:bg-[#1A1815] h-full shadow-2xl z-10 flex flex-col border-l border-[#EAE3D5] dark:border-[#342F29] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
             <div className="px-5 py-4 border-b border-[#EAE3D5] dark:border-[#342F29] flex items-center justify-between gap-2">
               <div>
                 <h2 className="font-bold text-base text-[#1C1B18] dark:text-[#F3EFE8]">

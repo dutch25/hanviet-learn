@@ -342,7 +342,10 @@ const SlideDeckViewerInner: React.FC<SlideDeckViewerProps> = ({
           </div>
 
           {/* Slide Body: 1 Khung nền thống nhất, gọn đẹp */}
-          <div className="rounded-2xl border border-[#EAE3D5] dark:border-[#342F29] bg-[#FBF9F5] dark:bg-[#141210] p-4 sm:p-5 space-y-4">
+          <div
+            key={currentSlide.slideNumber}
+            className="animate-card-enter rounded-2xl border border-[#EAE3D5] dark:border-[#342F29] bg-[#FBF9F5] dark:bg-[#141210] p-4 sm:p-5 space-y-4"
+          >
             {visibleImages.length > 0 && (
               <div className="flex flex-wrap items-center justify-center gap-3 pb-2">
                 {visibleImages.slice(0, 2).map((imgPath, idx) => (

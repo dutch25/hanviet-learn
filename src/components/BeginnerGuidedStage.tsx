@@ -499,8 +499,9 @@ export const BeginnerGuidedStage: React.FC<BeginnerGuidedStageProps> = ({
           {!chunkQuizActive && spotlightItem ? (
             <div
               data-testid="spotlight-word-card"
-              className="rounded-2xl border border-[#EAE3D5] dark:border-[#342F29] bg-[#FCFBF8] dark:bg-[#221F1B] p-4 sm:p-6 space-y-4 min-w-0"
+              className="rounded-2xl border border-[#EAE3D5] dark:border-[#342F29] bg-[#FCFBF8] dark:bg-[#221F1B] p-4 sm:p-6 min-w-0"
             >
+              <div key={spotlightItem.id} className="animate-card-enter space-y-4">
               {/* Top Bar */}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2 min-w-0">
@@ -747,6 +748,7 @@ export const BeginnerGuidedStage: React.FC<BeginnerGuidedStageProps> = ({
                     <span>Nhớ nhanh nhóm này →</span>
                   </button>
                 )}
+              </div>
               </div>
             </div>
           ) : chunkQuizActive && quizTarget ? (

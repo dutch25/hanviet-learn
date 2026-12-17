@@ -349,7 +349,7 @@ export function App() {
             className="fixed inset-0 bg-black/50 backdrop-blur-[2px]"
             onClick={() => setActiveToolOverlay(null)}
           />
-          <div className="relative z-10 w-full max-w-5xl max-h-[92dvh] overflow-y-auto overscroll-contain rounded-3xl bg-[#FBF9F5] dark:bg-[#141210] border border-[#EAE3D5] dark:border-[#342F29] shadow-2xl p-4 sm:p-6">
+          <div className="animate-modal-pop relative z-10 w-full max-w-5xl max-h-[92dvh] overflow-y-auto overscroll-contain rounded-3xl bg-[#FBF9F5] dark:bg-[#141210] border border-[#EAE3D5] dark:border-[#342F29] shadow-2xl p-4 sm:p-6">
             <div className="flex items-center justify-between gap-2 pb-3 mb-4 border-b border-[#EAE3D5] dark:border-[#342F29]">
               <span className="text-xs font-bold text-[#6E675C] dark:text-[#A8A095]">
                 Bài {activeLesson.number}: {activeLesson.chineseTitle}
